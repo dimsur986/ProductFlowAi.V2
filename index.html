@@ -63,6 +63,9 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--card); }
+.warn-box { background: var(--warnb); color: var(--warn); padding: 10px 14px; border-radius: 10px; font-size: 13px; margin: 10px 0; }
 body {
   margin: 0;
   background: var(--bg);
@@ -72,7 +75,7 @@ body {
 
 header {
   position: sticky;
-  top: 0;
+  top: env(safe-area-inset-top, 0px);
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
@@ -297,7 +300,7 @@ const escapeHtml = str => String(str == null ? "" : str).replace(/[&<>"']/g, ch 
 const LANGUAGES = ["Bahasa Indonesia", "English", "Malay", "Spanish", "French", "German", "Portuguese", "Arabic", "Japanese", "Korean", "Simplified Chinese"];
 const MODELS = [
   { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Recommended + Search)" },
-  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Fast)" },
+  { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite (Fast)" },
   { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Deep Analysis)" }
 ];
 
@@ -371,10 +374,19 @@ const I18N = {
     apiKeyPh: "AIzaSy...",
     apiKeyHint: "Tersimpan lokal di browser Anda (localStorage). Dapatkan gratis di Google AI Studio.",
     modelLabel: "Model Gemini",
-    searchGroundLabel: "Aktifkan Google Search Grounding (Membantu AI membaca info dari URL e-commerce)",
+    searchGroundLabel: "Aktifkan Search Grounding + URL Context (membantu AI membaca info dari URL e-commerce)",
     saveSettings: "Simpan Pengaturan",
     savedProducts: "Daftar Produk Tersimpan",
-    searchSources: "Sumber Referensi Web:"
+    searchSources: "Sumber Referensi Web:",
+    pickProd: "Pilih Produk", nextTo: "Lanjut ke", analyzed: "Sudah Dianalisis", draft: "Draft",
+    mainPrompt: "Prompt Gambar Utama", masterPrompt: "Prompt Video Utama", negPrompt: "Negative Prompt",
+    camLight: "Kamera & Pencahayaan", composition: "Komposisi", identity: "Kunci Identitas Produk",
+    variations: "Variasi Prompt", visualDir: "Arahan Visual", techSpecs: "Spesifikasi Teknis", scene: "Scene",
+    badUrl: "Link URL tidak valid. Gunakan alamat lengkap yang diawali https://",
+    storageFail: "Data tidak bisa disimpan di browser (penyimpanan penuh atau diblokir). Unduh backup agar data tidak hilang.",
+    importInvalid: "File backup tidak valid atau bukan file ProductFlow.",
+    importOk: "Backup berhasil dipulihkan.",
+    jsonInvalid: "Format JSON dari AI tidak valid. Silakan coba klik ulang."
   },
   en: {
     input: "1. Product Input",
@@ -445,10 +457,19 @@ const I18N = {
     apiKeyPh: "AIzaSy...",
     apiKeyHint: "Stored locally in your browser (localStorage). Get one from Google AI Studio.",
     modelLabel: "Gemini Model",
-    searchGroundLabel: "Enable Google Search Grounding (Helps AI inspect public e-commerce URLs)",
+    searchGroundLabel: "Enable Search Grounding + URL Context (helps AI inspect public e-commerce URLs)",
     saveSettings: "Save Settings",
     savedProducts: "Saved Products",
-    searchSources: "Web Sources Referenced:"
+    searchSources: "Web Sources Referenced:",
+    pickProd: "Select Product", nextTo: "Continue to", analyzed: "Analyzed", draft: "Draft",
+    mainPrompt: "Main Image Prompt", masterPrompt: "Master Video Prompt", negPrompt: "Negative Prompt",
+    camLight: "Camera & Lighting", composition: "Composition", identity: "Product Identity Lock",
+    variations: "Prompt Variations", visualDir: "Visual Direction", techSpecs: "Technical Specs", scene: "Scene",
+    badUrl: "Invalid URL. Use a full address starting with https://",
+    storageFail: "Data could not be saved in this browser (storage full or blocked). Download a backup so nothing is lost.",
+    importInvalid: "Backup file is invalid or not a ProductFlow file.",
+    importOk: "Backup restored.",
+    jsonInvalid: "The AI returned invalid JSON. Please try again."
   }
 };
 
@@ -475,20 +496,51 @@ const DEFAULT_STATE = {
     dur: "30",
     icat: "Commercial product photography",
     istyle: "Minimalist",
-    aspect: "9:16",
+    iaspect: "9:16",
+    vaspect: "9:16",
     vdur: "15",
     scenes: "3",
     vcat: "UGC-style video"
   }
 };
 
+const isObj = v => v && typeof v === "object" && !Array.isArray(v);
+
+function sanitizeState(raw) {
+  const src = isObj(raw) ? raw : {};
+  const st = Object.assign({}, DEFAULT_STATE, src);
+  const srcOpts = isObj(src.opts) ? src.opts : {};
+  st.opts = Object.assign({}, DEFAULT_STATE.opts, srcOpts);
+  if (srcOpts.aspect) {
+    if (!srcOpts.iaspect) st.opts.iaspect = srcOpts.aspect;
+    if (!srcOpts.vaspect) st.opts.vaspect = srcOpts.aspect;
+  }
+  delete st.opts.aspect;
+  st.products = Array.isArray(src.products) ? src.products.filter(p => isObj(p) && p.id) : [];
+  st.library = Array.isArray(src.library) ? src.library.filter(x => isObj(x) && x.id) : [];
+  st.results = isObj(src.results) ? src.results : {};
+  if (src.model === "gemini-3.5-flash-lite") st.model = "gemini-2.5-flash-lite";
+  if (!MODELS.some(m => m.id === st.model)) st.model = DEFAULT_STATE.model;
+  if (!I18N[st.ui]) st.ui = "id";
+  if (!["auto", "light", "dark"].includes(st.theme)) st.theme = "auto";
+  if (!["input", "intel", "studio"].includes(st.nav)) st.nav = "input";
+  if (!["copy", "image", "video", "library"].includes(st.tab)) st.tab = "copy";
+  st.apiKey = typeof st.apiKey === "string" ? st.apiKey : "";
+  st.useSearch = st.useSearch !== false;
+  st.query = typeof st.query === "string" ? st.query : "";
+  st.catFilter = typeof st.catFilter === "string" ? st.catFilter : "";
+  st.out = typeof st.out === "string" && st.out ? st.out : DEFAULT_STATE.out;
+  st.country = typeof st.country === "string" && st.country ? st.country : DEFAULT_STATE.country;
+  if (!st.products.some(p => p.id === st.selectedId)) st.selectedId = st.products[0]?.id || null;
+  return st;
+}
+
 let state;
 try {
-  state = JSON.parse(localStorage.getItem("pfai_v2"));
-} catch (err) {}
-state = Object.assign({}, DEFAULT_STATE, state || {});
-state.opts = Object.assign({}, DEFAULT_STATE.opts, state.opts || {});
-state.results = state.results || {};
+  state = sanitizeState(JSON.parse(localStorage.getItem("pfai_v2")));
+} catch (err) {
+  state = sanitizeState(null);
+}
 
 // Transient UI variables (not saved to localStorage)
 let uiTransient = {
@@ -499,7 +551,12 @@ let uiTransient = {
   confirmTimer: null,
   editingProductId: null,
   editingLibId: null,
-  showSettings: false
+  showSettings: false,
+  draft: {},
+  skipCapture: false,
+  detailsOpen: false,
+  notice: null,
+  storageFail: false
 };
 let clipboardPool = [];
 
@@ -510,8 +567,10 @@ const currentProduct = () => state.products.find(p => p.id === state.selectedId)
 function saveState() {
   try {
     localStorage.setItem("pfai_v2", JSON.stringify(state));
+    uiTransient.storageFail = false;
   } catch (err) {
-    console.warn("Storage quota warning:", err);
+    uiTransient.storageFail = true;
+    console.warn("Storage warning:", err);
   }
 }
 
@@ -548,50 +607,112 @@ function setConfirm(id) {
   }, 3000);
 }
 
-// Gemini API Client with JSON extraction & optional Google Search Grounding
-async function callGemini(prompt, { useSearchGrounding = false } = {}) {
-  if (!state.apiKey || !state.apiKey.trim()) {
+function safeUrl(u) {
+  try {
+    const x = new URL(String(u || "").trim());
+    return (x.protocol === "https:" || x.protocol === "http:") ? x.href : "";
+  } catch (err) {
+    return "";
+  }
+}
+
+function fallbackName(data) {
+  const u = safeUrl(data.url);
+  if (u) return new URL(u).hostname.replace(/^www\./, "") + " Product";
+  return (data.rawText || "Untitled").slice(0, 40) + "...";
+}
+
+function clearDraft() {
+  uiTransient.draft = {};
+  uiTransient.detailsOpen = false;
+  uiTransient.skipCapture = true;
+}
+
+function captureDraft() {
+  document.querySelectorAll('[id^="f_"]').forEach(el => {
+    uiTransient.draft[el.id.slice(2)] = el.value;
+  });
+}
+
+function normalizeScenes(scenes, dur, count) {
+  const list = Array.isArray(scenes) ? scenes.filter(isObj).slice(0, count) : [];
+  if (!list.length) return list;
+  const n = list.length;
+  const equal = () => {
+    const base = Math.floor(dur / n);
+    const arr = new Array(n).fill(base);
+    arr[n - 1] = dur - base * (n - 1);
+    return arr;
+  };
+  let secs = list.map(sc => Math.max(0, Math.round(Number(sc.seconds) || 0)));
+  const sum = secs.reduce((x, y) => x + y, 0);
+  if (sum !== dur) {
+    if (sum <= 0) {
+      secs = equal();
+    } else {
+      secs = secs.map(x => Math.max(1, Math.round(x * dur / sum)));
+      secs[n - 1] = dur - secs.slice(0, -1).reduce((x, y) => x + y, 0);
+      if (secs[n - 1] < 1) secs = equal();
+    }
+  }
+  list.forEach((sc, i) => { sc.seconds = secs[i]; });
+  return list;
+}
+
+// Gemini API client: key in header, optional Search + URL Context grounding, auto fallback without tools
+async function callGemini(prompt, { grounding = false, hasUrl = false } = {}) {
+  const key = (state.apiKey || "").trim();
+  if (!key) {
     uiTransient.showSettings = true;
     throw new Error(t("noKey"));
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey.trim())}`;
-  const payload = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.4
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent`;
+
+  const send = async useTools => {
+    const payload = {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.4 }
+    };
+    if (useTools) {
+      const tools = [];
+      if (hasUrl) tools.push({ url_context: {} });
+      tools.push({ google_search: {} });
+      payload.tools = tools;
+    } else {
+      payload.generationConfig.responseMimeType = "application/json";
     }
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(payload)
+    });
+    let data = {};
+    try { data = await response.json(); } catch (err) {}
+    return { response, data };
   };
 
-  if (useSearchGrounding && state.useSearch) {
-    payload.tools = [{ google_search: {} }];
-  } else {
-    payload.generationConfig.responseMimeType = "application/json";
+  const wantTools = Boolean(grounding && state.useSearch);
+  let { response, data } = await send(wantTools);
+  if (!response.ok && wantTools && response.status === 400) {
+    ({ response, data } = await send(false));
   }
-
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-
-  const data = await response.json();
   if (!response.ok) {
-    const msg = data?.error?.message || `HTTP ${response.status}`;
-    throw new Error(msg);
+    throw new Error(data?.error?.message || `HTTP ${response.status}`);
   }
 
   const candidate = data?.candidates?.[0];
   const rawText = candidate?.content?.parts?.map(p => p.text || "").join("") || "";
-  if (!rawText) throw new Error("Empty response from Gemini API.");
+  if (!rawText) {
+    const block = data?.promptFeedback?.blockReason;
+    throw new Error(block ? `Blocked: ${block}` : "Empty response from Gemini API.");
+  }
 
-  // Extract grounding sources if available
   const chunks = candidate?.groundingMetadata?.groundingChunks || [];
   const sources = chunks
-    .filter(c => c.web && c.web.uri)
-    .map(c => ({ title: c.web.title || c.web.uri, uri: c.web.uri }));
+    .filter(c => c.web && safeUrl(c.web.uri))
+    .map(c => ({ title: c.web.title || c.web.uri, uri: safeUrl(c.web.uri) }));
 
-  // Clean potential markdown JSON fences
   const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
   const firstBrace = cleaned.indexOf("{");
   const lastBrace = cleaned.lastIndexOf("}");
@@ -603,8 +724,9 @@ async function callGemini(prompt, { useSearchGrounding = false } = {}) {
   try {
     parsed = JSON.parse(jsonString);
   } catch (err) {
-    throw new Error("Format JSON dari AI tidak valid. Silakan coba klik ulang.");
+    throw new Error(t("jsonInvalid"));
   }
+  if (!isObj(parsed)) throw new Error(t("jsonInvalid"));
 
   return { parsed, sources };
 }
@@ -642,6 +764,7 @@ async function executeExtractAndAnalyze(productObj) {
   const prompt = `You are a senior e-commerce product researcher and marketing strategist.
 Analyze the following product input (which may contain an e-commerce URL, raw pasted marketplace text, and/or manual fields).
 If an e-commerce URL is provided, use search grounding to look up the product title, brand, price, key features, specifications, and customer reviews/positioning.
+If you cannot actually read the page or find reliable data, do NOT invent specifications, prices or claims: leave unknown fields as empty strings and list what is missing under risks.
 
 INPUT DATA:
 URL: ${productObj.url || "(none)"}
@@ -679,7 +802,8 @@ Respond with ONLY a valid JSON object matching this exact schema:
 }`;
 
   const { parsed, sources } = await callGemini(prompt, {
-    useSearchGrounding: Boolean(productObj.url || productObj.name)
+    grounding: Boolean(productObj.url || productObj.name),
+    hasUrl: Boolean(productObj.url)
   });
 
   if (parsed.extracted) {
@@ -703,6 +827,7 @@ Respond with ONLY a valid JSON object matching this exact schema:
 
 // UI Helpers
 function selectOpt(key, list) {
+  if (!list.some(v => String(v) === String(state.opts[key]))) state.opts[key] = String(list[0]);
   return `<select data-c="opt" data-k="${key}">${list.map(val =>
     `<option value="${escapeHtml(val)}" ${String(state.opts[key]) === String(val) ? "selected" : ""}>${escapeHtml(val)}</option>`
   ).join("")}</select>`;
@@ -724,7 +849,7 @@ function renderHeader() {
   <header>
     <div class="logo">ProductFlow <span>AI</span></div>
     <select data-c="selp" title="Active Product">
-      <option value="">— Pilih Produk —</option>
+      <option value="">— ${t("pickProd")} —</option>
       ${state.products.map(p => `<option value="${p.id}" ${p.id === state.selectedId ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
     </select>
     <select data-c="ui" title="UI Language">
@@ -749,7 +874,7 @@ function renderSettingsModal() {
   if (!uiTransient.showSettings) return "";
   return `
   <div class="modal-backdrop" data-a="closeSettingsBackdrop">
-    <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal">
       <div class="row" style="margin-bottom:10px">
         <h2 style="margin-right:auto">${t("settingsTitle")}</h2>
         <button class="btn o sm" data-a="closeSettings">✕</button>
@@ -786,6 +911,7 @@ function renderSettingsModal() {
 
 function renderInputView() {
   const editing = state.products.find(p => p.id === uiTransient.editingProductId) || {};
+  const val = k => escapeHtml(k in uiTransient.draft ? uiTransient.draft[k] : (editing[k] || ""));
   const isBusy = uiTransient.busy === "extract";
 
   return `
@@ -797,37 +923,37 @@ function renderInputView() {
     <p class="mut" style="margin-top:2px">${t("quickSub")}</p>
 
     <label>${t("urlLabel")}</label>
-    <input type="url" id="f_url" value="${escapeHtml(editing.url || "")}" placeholder="${t("urlPh")}">
+    <input type="url" id="f_url" value="${val("url")}" placeholder="${t("urlPh")}">
 
     <label>${t("rawLabel")}</label>
-    <textarea id="f_rawText" placeholder="${t("rawPh")}">${escapeHtml(editing.rawText || "")}</textarea>
+    <textarea id="f_rawText" placeholder="${t("rawPh")}">${val("rawText")}</textarea>
 
-    <details ${editing.id ? "open" : ""}>
+    <details id="adv" ${(editing.id || uiTransient.detailsOpen) ? "open" : ""}>
       <summary>${t("advSummary")}</summary>
       <div class="grid" style="margin-top:8px">
         <div>
           <label>${t("name")}</label>
-          <input id="f_name" value="${escapeHtml(editing.name || "")}">
+          <input id="f_name" value="${val("name")}">
         </div>
         <div>
           <label>${t("brand")}</label>
-          <input id="f_brand" value="${escapeHtml(editing.brand || "")}">
+          <input id="f_brand" value="${val("brand")}">
         </div>
         <div>
           <label>${t("category")}</label>
-          <input id="f_category" value="${escapeHtml(editing.category || "")}">
+          <input id="f_category" value="${val("category")}">
         </div>
         <div>
           <label>${t("price")}</label>
-          <input id="f_price" value="${escapeHtml(editing.price || "")}">
+          <input id="f_price" value="${val("price")}">
         </div>
       </div>
       <label>${t("audience")}</label>
-      <input id="f_audience" value="${escapeHtml(editing.audience || "")}">
+      <input id="f_audience" value="${val("audience")}">
       <label>${t("desc")}</label>
-      <textarea id="f_desc" style="min-height:65px">${escapeHtml(editing.desc || "")}</textarea>
+      <textarea id="f_desc" style="min-height:65px">${val("desc")}</textarea>
       <label>${t("specs")}</label>
-      <textarea id="f_specs" style="min-height:65px">${escapeHtml(editing.specs || "")}</textarea>
+      <textarea id="f_specs" style="min-height:65px">${val("specs")}</textarea>
     </details>
 
     ${uiTransient.flash ? `<div class="err-box">${escapeHtml(uiTransient.flash)}</div>` : ""}
@@ -850,7 +976,7 @@ function renderInputView() {
         <div style="font-weight:700">${escapeHtml(p.name)}</div>
         <div class="mut">${escapeHtml([p.brand, p.category, p.price].filter(Boolean).join(" · "))}</div>
         <div style="margin-top:4px">
-          ${p.intel ? `<span class="badge ok">✓ Analyzed</span>` : `<span class="badge warn">Draft</span>`}
+          ${p.intel ? `<span class="badge ok">✓ ${t("analyzed")}</span>` : `<span class="badge warn">${t("draft")}</span>`}
           ${p.url ? `<span class="badge">🔗 URL</span>` : ""}
         </div>
       </div>
@@ -890,7 +1016,7 @@ function renderIntelView(product) {
     ${product.sources && product.sources.length ? `
       <div class="sources">
         <b>${t("searchSources")}</b>
-        ${product.sources.slice(0, 4).map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener">↗ ${escapeHtml(s.title)}</a>`).join("")}
+        ${product.sources.slice(0, 4).map(src => { const u = safeUrl(src.uri); return u ? `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(src.title)}</a>` : ""; }).join("")}
       </div>` : ""}
     ${uiTransient.error ? `<div class="err-box">${escapeHtml(uiTransient.error)}</div>` : ""}
   </div>
@@ -903,23 +1029,21 @@ function renderIntelView(product) {
         <div class="card">
           <div class="row">
             <h3 style="margin-right:auto">${t(labelKey)}</h3>
-            ${copyButton(items.join("
-"))}
+            ${copyButton(items.join("\n"))}
           </div>
           <ul>${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
         </div>`;
       }).join("")}
     </div>
     <div class="row" style="margin-top:8px;justify-content:flex-end">
-      <button class="btn" data-a="nav" data-v="studio">Lanjut ke ${t("studio")} →</button>
+      <button class="btn" data-a="nav" data-v="studio">${t("nextTo")} ${t("studio")} →</button>
     </div>
   ` : ""}`;
 }
 
 function renderResultBlock(title, value) {
   if (!value) return "";
-  const raw = typeof value === "string" ? value : Array.isArray(value) ? value.join("
-") : JSON.stringify(value, null, 2);
+  const raw = typeof value === "string" ? value : Array.isArray(value) ? value.join("\n") : JSON.stringify(value, null, 2);
   return `
   <div class="card">
     <div class="row">
@@ -955,14 +1079,14 @@ function renderStudioView(product) {
     html += `<div class="grid">
       <div><label>${t("category")}</label>${selectOpt("icat", ["Commercial product photography", "Lifestyle product photography", "Social media advertisement", "E-commerce banner", "Promotional poster", "Minimalist product advertising", "Luxury product advertising", "Product launch", "Infographic"])}</div>
       <div><label>${t("style")}</label>${selectOpt("istyle", ["Minimalist", "Lifestyle", "Editorial", "Bold", "Natural", "Luxury"])}</div>
-      <div><label>${t("aspect")}</label>${selectOpt("aspect", ["9:16", "1:1", "4:5", "16:9", "3:4"])}</div>
+      <div><label>${t("aspect")}</label>${selectOpt("iaspect", ["9:16", "1:1", "4:5", "16:9", "3:4"])}</div>
     </div>`;
   } else if (state.tab === "video") {
     html += `<div class="grid">
       <div><label>${t("category")}</label>${selectOpt("vcat", ["UGC-style video", "Problem-solution video", "Product showcase", "Product demonstration", "Cinematic commercial", "Storytelling commercial", "Short-form social video", "Product launch"])}</div>
       <div><label>${t("dur")}</label>${selectOpt("vdur", [5, 10, 15, 30, 60])}</div>
       <div><label>${t("scenes")}</label>${selectOpt("scenes", [1, 2, 3, 4, 5, 6])}</div>
-      <div><label>${t("aspect")}</label>${selectOpt("aspect", ["9:16", "16:9", "1:1", "4:5"])}</div>
+      <div><label>${t("aspect")}</label>${selectOpt("vaspect", ["9:16", "16:9", "1:1", "4:5"])}</div>
     </div>`;
   }
 
@@ -993,22 +1117,22 @@ function renderStudioView(product) {
 
   if (state.tab === "image" && res) {
     html += renderResultBlock(t("concept"), res.concept)
-      + renderResultBlock("Main Image Prompt", res.mainPrompt)
-      + renderResultBlock("Negative Prompt", res.negativePrompt)
-      + renderResultBlock("Camera & Lighting", res.camera)
-      + renderResultBlock("Composition", res.composition)
-      + renderResultBlock("Product Identity Lock", res.identity)
-      + renderResultBlock("Prompt Variations", res.variations)
+      + renderResultBlock(t("mainPrompt"), res.mainPrompt)
+      + renderResultBlock(t("negPrompt"), res.negativePrompt)
+      + renderResultBlock(t("camLight"), res.camera)
+      + renderResultBlock(t("composition"), res.composition)
+      + renderResultBlock(t("identity"), res.identity)
+      + renderResultBlock(t("variations"), res.variations)
       + `<div class="row" style="margin-top:8px">${saveToLibButton("image", 0)}</div>`;
   }
 
   if (state.tab === "video" && res) {
     html += renderResultBlock(t("concept"), res.concept)
-      + renderResultBlock("Master Video Prompt", res.mainPrompt)
-      + renderResultBlock("Visual Direction", res.visualDirection)
+      + renderResultBlock(t("masterPrompt"), res.mainPrompt)
+      + renderResultBlock(t("visualDir"), res.visualDirection)
       + (res.scenes || []).map((sc, idx) => `
         <div class="card">
-          <h3>Scene ${idx + 1} · ${escapeHtml(sc.seconds)}s</h3>
+          <h3>${t("scene")} ${idx + 1} · ${escapeHtml(sc.seconds)}s</h3>
           <ul>
             ${["visual", "placement", "camera", "lighting", "action", "voiceover", "onScreen", "transition"].map(k =>
               sc[k] ? `<li><b>${k}:</b> ${escapeHtml(sc[k])}</li>` : ""
@@ -1016,8 +1140,8 @@ function renderStudioView(product) {
           </ul>
         </div>
       `).join("")
-      + renderResultBlock("Negative Prompt", res.negativePrompt)
-      + renderResultBlock("Technical Specs", res.technical)
+      + renderResultBlock(t("negPrompt"), res.negativePrompt)
+      + renderResultBlock(t("techSpecs"), res.technical)
       + `<div class="row" style="margin-top:8px">${saveToLibButton("video", 0)}</div>`;
   }
 
@@ -1065,13 +1189,24 @@ function renderLibraryView() {
   `).join("") : `<div class="card mut">${t("nolib")}</div>`}`;
 }
 
+function renderNotices() {
+  let h = "";
+  if (uiTransient.storageFail) h += `<div class="warn-box">${t("storageFail")}</div>`;
+  if (uiTransient.notice) {
+    h += `<div class="${uiTransient.notice.type === "err" ? "err-box" : "info-box"} row"><span style="margin-right:auto">${escapeHtml(uiTransient.notice.text)}</span><button class="btn o sm" data-a="dismissNotice">✕</button></div>`;
+  }
+  return h;
+}
+
 function render() {
+  if (uiTransient.skipCapture) uiTransient.skipCapture = false;
+  else captureDraft();
   clipboardPool = [];
   applyTheme();
   const prod = currentProduct();
   $("#app").innerHTML =
     renderHeader() +
-    `<main>${
+    `<main>${renderNotices()}${
       state.nav === "input" ? renderInputView() :
       state.nav === "intel" ? renderIntelView(prod) :
       renderStudioView(prod)
@@ -1098,7 +1233,7 @@ function readFormIntoProduct(existing = {}) {
 
 // Event Actions
 const ACTIONS = {
-  nav: btn => { state.nav = btn.dataset.v; uiTransient.error = ""; },
+  nav: btn => { state.nav = btn.dataset.v; uiTransient.error = ""; uiTransient.notice = null; },
   tab: btn => { state.tab = btn.dataset.v; uiTransient.error = ""; },
   toggleTheme: () => {
     const order = ["auto", "light", "dark"];
@@ -1106,7 +1241,11 @@ const ACTIONS = {
   },
   openSettings: () => { uiTransient.showSettings = true; },
   closeSettings: () => { uiTransient.showSettings = false; },
-  closeSettingsBackdrop: () => { uiTransient.showSettings = false; },
+  closeSettingsBackdrop: (btn, ev) => {
+    if (ev && ev.target !== btn) return true; // klik di dalam modal: abaikan
+    uiTransient.showSettings = false;
+  },
+  dismissNotice: () => { uiTransient.notice = null; },
   saveSettings: () => {
     state.apiKey = ($("#set_apikey")?.value || "").trim();
     state.model = $("#set_model")?.value || "gemini-2.5-flash";
@@ -1120,10 +1259,12 @@ const ACTIONS = {
       uiTransient.flash = t("needInput");
       return;
     }
-    uiTransient.flash = "";
-    if (!data.name) {
-      data.name = data.url ? new URL(data.url).hostname.replace("www.", "") + " Product" : data.rawText.slice(0, 40) + "...";
+    if (data.url) {
+      data.url = safeUrl(data.url);
+      if (!data.url) { uiTransient.flash = t("badUrl"); return; }
     }
+    uiTransient.flash = "";
+    if (!data.name) data.name = fallbackName(data);
     const existing = state.products.find(p => p.id === uiTransient.editingProductId);
     if (existing) {
       Object.assign(existing, data);
@@ -1133,6 +1274,7 @@ const ACTIONS = {
       state.selectedId = created.id;
     }
     uiTransient.editingProductId = null;
+    clearDraft();
   },
   extractAndAnalyze: () => {
     const data = readFormIntoProduct();
@@ -1140,18 +1282,21 @@ const ACTIONS = {
       uiTransient.flash = t("needInput");
       return;
     }
+    if (data.url) {
+      data.url = safeUrl(data.url);
+      if (!data.url) { uiTransient.flash = t("badUrl"); return; }
+    }
     uiTransient.flash = "";
     runTask("extract", async () => {
-      let target = state.products.find(p => p.id === uiTransient.editingProductId);
-      if (target) {
-        Object.assign(target, data);
-      } else {
-        target = Object.assign({ id: uid() }, data);
-        state.products.unshift(target);
-      }
-      state.selectedId = target.id;
-      await executeExtractAndAnalyze(target);
+      const existing = state.products.find(p => p.id === uiTransient.editingProductId);
+      const work = Object.assign({}, existing || { id: uid() }, data);
+      await executeExtractAndAnalyze(work); // jika gagal, produk & form tidak berubah
+      if (!work.name) work.name = fallbackName(work);
+      if (existing) Object.assign(existing, work);
+      else state.products.unshift(work);
+      state.selectedId = work.id;
       uiTransient.editingProductId = null;
+      clearDraft();
       state.nav = "intel";
     });
     return true;
@@ -1160,13 +1305,15 @@ const ACTIONS = {
     const prod = currentProduct();
     if (!prod) return;
     runTask("analyze", async () => {
-      await executeExtractAndAnalyze(prod);
+      const work = Object.assign({}, prod);
+      await executeExtractAndAnalyze(work);
+      Object.assign(prod, work);
     });
     return true;
   },
   pickProduct: btn => { state.selectedId = btn.dataset.id; state.nav = "intel"; },
-  editProduct: btn => { uiTransient.editingProductId = btn.dataset.id; window.scrollTo({ top: 0, behavior: "smooth" }); },
-  cancelEdit: () => { uiTransient.editingProductId = null; uiTransient.flash = ""; },
+  editProduct: btn => { uiTransient.editingProductId = btn.dataset.id; clearDraft(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+  cancelEdit: () => { uiTransient.editingProductId = null; uiTransient.flash = ""; clearDraft(); },
   delProduct: btn => {
     const id = btn.dataset.id;
     if (uiTransient.confirmId !== id) {
@@ -1175,6 +1322,7 @@ const ACTIONS = {
     }
     state.products = state.products.filter(p => p.id !== id);
     delete state.results[id];
+    if (uiTransient.editingProductId === id) { uiTransient.editingProductId = null; clearDraft(); }
     if (state.selectedId === id) state.selectedId = state.products[0]?.id || null;
     uiTransient.confirmId = null;
   },
@@ -1194,11 +1342,11 @@ Return ONLY valid JSON:
 {"items":[{"type":"hook|headline|ad copy|caption|product description|video script|story|cta|hashtags|carousel|slogan","text":"..."}]}
 Generate at least 11 diverse, ready-to-post items tailored for ${o.platform}.`;
         const { parsed } = await callGemini(prompt);
-        result = parsed.items || [];
+        result = (Array.isArray(parsed.items) ? parsed.items : []).filter(i => isObj(i) && i.text).map(i => ({ type: String(i.type || "copy"), text: String(i.text) }));
       } else if (cat === "image") {
         const prompt = `You are an expert AI image prompt engineer (Midjourney, Imagen 3, Flux).
 ${buildProductContext(prod, true)}
-Category: ${o.icat}. Visual style: ${o.istyle}. Aspect ratio: ${o.aspect}.
+Category: ${o.icat}. Visual style: ${o.istyle}. Aspect ratio: ${o.iaspect}.
 Return ONLY valid JSON:
 {"title":"","concept":"","mainPrompt":"detailed prompt in English for best image model rendering","negativePrompt":"","camera":"","composition":"","identity":"strict instructions to preserve real product packaging, shape, colors, and brand details","variations":["variation 1","variation 2"]}`;
         const { parsed } = await callGemini(prompt);
@@ -1206,17 +1354,22 @@ Return ONLY valid JSON:
       } else if (cat === "video") {
         const dur = Number(o.vdur);
         const count = Number(o.scenes);
-        const prompt = `You are an expert AI video commercial director & prompt engineer (Veo, Sora, Runway, Kling).
+        const basePrompt = `You are an expert AI video commercial director & prompt engineer (Veo, Sora, Runway, Kling).
 ${buildProductContext(prod, true)}
-Concept: ${o.vcat}. Total duration: ${dur} seconds. Exact scene count: ${count}. Aspect ratio: ${o.aspect}.
+Concept: ${o.vcat}. Total duration: ${dur} seconds. Exact scene count: ${count}. Aspect ratio: ${o.vaspect}.
 Return ONLY valid JSON:
 {"title":"","concept":"","mainPrompt":"","visualDirection":"","negativePrompt":"","technical":"","scenes":[{"seconds":0,"visual":"","placement":"","camera":"","lighting":"","action":"","voiceover":"","onScreen":"","transition":""}]}
 CRITICAL RULE: The "scenes" array MUST have exactly ${count} items, and the sum of "seconds" across all scenes MUST equal exactly ${dur}.`;
-        const { parsed } = await callGemini(prompt);
-        const totalSec = (parsed.scenes || []).reduce((acc, sc) => acc + Number(sc.seconds || 0), 0);
-        if (totalSec !== dur) {
-          throw new Error(`${t("mismatch")} (${totalSec}s ≠ ${dur}s)`);
+        const valid = p => {
+          const sc = Array.isArray(p.scenes) ? p.scenes : [];
+          return sc.length === count && sc.reduce((a, x) => a + Number(x.seconds || 0), 0) === dur;
+        };
+        let { parsed } = await callGemini(basePrompt);
+        if (!valid(parsed)) {
+          // retry sekali, lalu koreksi otomatis jika masih meleset
+          ({ parsed } = await callGemini(basePrompt + `\nYour previous answer was invalid. Return exactly ${count} scenes whose seconds add up to exactly ${dur}.`));
         }
+        parsed.scenes = normalizeScenes(parsed.scenes, dur, count);
         result = parsed;
       }
 
@@ -1245,11 +1398,8 @@ CRITICAL RULE: The "scenes" array MUST have exactly ${count} items, and the sum 
       content = item.text;
     } else {
       title = res.title || `${t(cat)} · ${prod.name}`;
-      content = res.mainPrompt + (cat === "video"
-        ? "
-
-" + (res.scenes || []).map((s, i) => `Scene ${i + 1} (${s.seconds}s): ${s.visual} | Camera: ${s.camera} | VO: ${s.voiceover}`).join("
-")
+      content = (res.mainPrompt || "") + (cat === "video"
+        ? "\n\n" + (res.scenes || []).map((s, i) => `Scene ${i + 1} (${s.seconds}s): ${s.visual} | Camera: ${s.camera} | VO: ${s.voiceover}`).join("\n")
         : "");
     }
 
@@ -1312,10 +1462,14 @@ CRITICAL RULE: The "scenes" array MUST have exactly ${count} items, and the sum 
   }
 };
 
+document.addEventListener("toggle", ev => {
+  if (ev.target && ev.target.id === "adv") uiTransient.detailsOpen = ev.target.open;
+}, true);
+
 document.addEventListener("click", ev => {
   const btn = ev.target.closest("[data-a]");
   if (!btn) return;
-  const skipRender = ACTIONS[btn.dataset.a]?.(btn);
+  const skipRender = ACTIONS[btn.dataset.a]?.(btn, ev);
   if (!skipRender) {
     saveState();
     render();
@@ -1336,14 +1490,25 @@ const CHANGE_HANDLERS = {
     reader.onload = () => {
       try {
         const imported = JSON.parse(reader.result);
+        if (!isObj(imported) || (!Array.isArray(imported.products) && !Array.isArray(imported.library))) {
+          throw new Error("invalid");
+        }
         const keepKey = state.apiKey;
-        state = Object.assign({}, DEFAULT_STATE, imported, { apiKey: imported.apiKey || keepKey });
+        state = sanitizeState(Object.assign({}, imported, { apiKey: keepKey }));
         uiTransient.showSettings = false;
+        uiTransient.editingProductId = null;
+        clearDraft();
+        uiTransient.notice = { type: "ok", text: t("importOk") };
         saveState();
         render();
       } catch (err) {
-        alert("File backup JSON tidak valid.");
+        uiTransient.notice = { type: "err", text: t("importInvalid") };
+        render();
       }
+    };
+    reader.onerror = () => {
+      uiTransient.notice = { type: "err", text: t("importInvalid") };
+      render();
     };
     reader.readAsText(file);
   }
