@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ProductFlow AI — From Product Link to Promotion</title>
+<style>
+:root {
+  --bg: #f4f6fa;
+  --card: #ffffff;
+  --ink: #0f1b33;
+  --mut: #5b6780;
+  --acc: #2563eb;
+  --acc-hover: #1d4ed8;
+  --accb: #eff6ff;
+  --line: #e2e8f0;
+  --bad: #dc2626;
+  --badb: #fef2f2;
+  --ok: #059669;
+  --okb: #ecfdf5;
+  --warn: #d97706;
+  --warnb: #fffbeb;
+  --shadow: 0 2px 8px rgba(15, 27, 51, 0.05);
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1120;
+    --card: #131c31;
+    --ink: #f1f5f9;
+    --mut: #94a3b8;
+    --acc: #60a5fa;
+    --acc-hover: #93c5fd;
+    --accb: #1e293b;
+    --line: #24324d;
+    --bad: #f87171;
+    --badb: #450a0a;
+    --ok: #34d399;
+    --okb: #064e3b;
+    --warn: #fbbf24;
+    --warnb: #451a03;
+    --shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1120;
+  --card: #131c31;
+  --ink: #f1f5f9;
+  --mut: #94a3b8;
+  --acc: #60a5fa;
+  --acc-hover: #93c5fd;
+  --accb: #1e293b;
+  --line: #24324d;
+  --bad: #f87171;
+  --badb: #450a0a;
+  --ok: #34d399;
+  --okb: #064e3b;
+  --warn: #fbbf24;
+  --warnb: #451a03;
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--card); }
+.warn-box { background: var(--warnb); color: var(--warn); padding: 10px 14px; border-radius: 10px; font-size: 13px; margin: 10px 0; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+header {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+.logo {
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.logo span { color: var(--acc); }
+
+select, input, textarea, button { font: inherit; color: inherit; }
+select, input, textarea {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  width: 100%;
+  transition: border-color 0.15s;
+}
+select:focus, input:focus, textarea:focus {
+  outline: none;
+  border-color: var(--acc);
+}
+textarea { min-height: 90px; resize: vertical; }
+header select, header input {
+  width: auto;
+  max-width: 150px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+nav {
+  display: flex;
+  gap: 6px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  max-width: 960px;
+  margin: 0 auto;
+}
+nav button, .tabs button {
+  border: 0;
+  background: none;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--mut);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+nav button.on, .tabs button.on {
+  background: var(--accb);
+  color: var(--acc);
+  font-weight: 700;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 4px 16px 64px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+  margin: 12px 0;
+  box-shadow: var(--shadow);
+}
+h2 { font-size: 19px; margin: 0 0 6px; letter-spacing: -0.01em; }
+h3 { font-size: 15px; margin: 0 0 8px; }
+label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+  margin: 12px 0 5px;
+}
+.grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.btn {
+  background: var(--acc);
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity 0.15s, background 0.15s;
+}
+.btn:hover:not(:disabled) { background: var(--acc-hover); }
+.btn.g { background: var(--accb); color: var(--acc); }
+.btn.g:hover:not(:disabled) { opacity: 0.85; }
+.btn.o { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+.btn.d { background: var(--badb); color: var(--bad); }
+.btn.sm { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accb);
+  color: var(--acc);
+  display: inline-block;
+}
+.badge.ok { background: var(--okb); color: var(--ok); }
+.badge.warn { background: var(--warnb); color: var(--warn); }
+
+.mut { color: var(--mut); font-size: 13px; }
+.err-box {
+  background: var(--badb);
+  color: var(--bad);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin-top: 10px;
+}
+.info-box {
+  background: var(--accb);
+  color: var(--ink);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin-bottom: 12px;
+  border-left: 3px solid var(--acc);
+}
+
+pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  margin: 8px 0 0;
+  font: inherit;
+  line-height: 1.55;
+}
+ul { margin: 6px 0 0; padding-left: 18px; }
+li { margin-bottom: 5px; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+
+details {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: var(--bg);
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--acc);
+  user-select: none;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+.modal {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px;
+  width: 100%;
+  max-width: 460px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+}
+
+.sources {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 12px;
+  color: var(--mut);
+}
+.sources a { color: var(--acc); text-decoration: none; margin-right: 10px; }
+.sources a:hover { text-decoration: underline; }
+@media (max-width: 640px) {
+  header { position: static; padding: 10px 12px; }
+  body::before { display: none; }
+  nav {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 20;
+    background: var(--bg);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const $ = selector => document.querySelector(selector);
+const escapeHtml = str => String(str == null ? "" : str).replace(/[&<>"']/g, ch => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[ch]));
+
+const LANGUAGES = ["Bahasa Indonesia", "English", "Malay", "Spanish", "French", "German", "Portuguese", "Arabic", "Japanese", "Korean", "Simplified Chinese"];
+const MODELS = [
+  { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash (Recommended + Search)" },
+  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Fastest, Cheapest)" },
+  { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite (Fast)" },
+  { id: "gemini-3-flash-preview", label: "Gemini 3 Flash (Preview)" },
+  { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (Preview, Deep Analysis)" },
+  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+  { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite" },
+  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" }
+];
+
+const I18N = {
+  id: {
+    input: "1. Input Produk",
+    intel: "2. Analisis AI",
+    studio: "3. Studio Konten",
+    copy: "Copywriting",
+    image: "Prompt Gambar",
+    video: "Prompt Video",
+    library: "Pustaka Prompt",
+    quickTitle: "Analisis Cepat dari Link atau Teks Produk",
+    quickSub: "Tempel link produk e-commerce (Shopee, Tokopedia, TikTok, Amazon, dll.) atau salin teks deskripsi produk mentah. AI akan mengekstrak detailnya otomatis.",
+    urlLabel: "Link URL Produk E-Commerce",
+    urlPh: "https://shopee.co.id/... atau https://tokopedia.com/...",
+    rawLabel: "Atau Tempel Teks / Deskripsi Produk Mentah (Opsional jika URL tidak terbaca)",
+    rawPh: "Tempel judul, harga, dan deskripsi produk dari halaman marketplace di sini...",
+    advSummary: "Detail Produk Manual (Opsional — Terisi otomatis setelah analisis)",
+    name: "Nama Produk",
+    brand: "Merek / Brand",
+    category: "Kategori",
+    price: "Harga (contoh: Rp 149.000)",
+    audience: "Target Audiens",
+    desc: "Ringkasan & Keunggulan Utama",
+    specs: "Spesifikasi Teknis",
+    analyzeNow: "Ekstrak & Analisis Produk",
+    saveOnly: "Simpan Dulu",
+    updateProd: "Simpan Perubahan",
+    newp: "Produk Baru",
+    edit: "Edit",
+    del: "Hapus",
+    confirm: "Klik lagi untuk Hapus",
+    reanalyze: "Analisis Ulang",
+    gen: "Buat Konten",
+    cp: "Salin",
+    copied: "Tersalin!",
+    saveLib: "Simpan ke Pustaka",
+    saved: "Tersimpan!",
+    search: "Cari di pustaka...",
+    all: "Semua Kategori",
+    noProd: "Belum ada produk dipilih. Masukkan link atau nama produk di tab Input Produk.",
+    noIntel: "Tips: Jalankan Analisis AI terlebih dahulu agar hasil konten lebih tajam dan sesuai target pasar.",
+    out: "Bahasa Output",
+    ctry: "Target Pasar",
+    busy: "AI sedang menganalisis...",
+    fail: "Gagal memproses permintaan",
+    noKey: "API Key Gemini belum diatur. Klik tombol Pengaturan (⚙️) di kanan atas untuk memasukkan API Key Anda.",
+    needInput: "Masukkan minimal Link URL Produk, Teks Mentah, atau Nama Produk.",
+    platform: "Platform",
+    style: "Gaya Bahasa",
+    dur: "Durasi (detik)",
+    aspect: "Rasio Aspek",
+    scenes: "Jumlah Scene",
+    concept: "Konsep Kreatif",
+    dup: "Duplikat",
+    expBackup: "Unduh Backup (.json)",
+    impBackup: "Restore Backup",
+    upd: "Perbarui",
+    cancel: "Batal",
+    nolib: "Pustaka prompt masih kosong.",
+    secU: "Pemahaman Produk & USP",
+    secC: "Profil & Pain Point Pelanggan",
+    secM: "Sudut Pandang Pemasaran",
+    secS: "Strategi & Pilar Konten",
+    secR: "Arahan Visual & Kreatif",
+    secK: "Risiko & Info yang Perlu Dicek",
+    mismatch: "Total durasi scene tidak cocok dengan durasi target. Silakan klik Buat Konten ulang.",
+    settingsTitle: "Pengaturan API & Data",
+    apiKeyLabel: "Google Gemini API Key",
+    apiKeyPh: "AIzaSy...",
+    apiKeyHint: "Tersimpan lokal di browser Anda (localStorage). Dapatkan gratis di Google AI Studio.",
+    modelLabel: "Model Gemini",
+    searchGroundLabel: "Aktifkan Search Grounding + URL Context (membantu AI membaca info dari URL e-commerce)",
+    saveSettings: "Simpan Pengaturan",
+    savedProducts: "Daftar Produk Tersimpan",
+    searchSources: "Sumber Referensi Web:",
+    pickProd: "Pilih Produk", nextTo: "Lanjut ke", analyzed: "Sudah Dianalisis", draft: "Draft",
+    mainPrompt: "Prompt Gambar Utama", masterPrompt: "Prompt Video Utama", negPrompt: "Negative Prompt",
+    camLight: "Kamera & Pencahayaan", composition: "Komposisi", identity: "Kunci Identitas Produk",
+    variations: "Variasi Prompt", visualDir: "Arahan Visual", techSpecs: "Spesifikasi Teknis", scene: "Scene",
+    badUrl: "Link URL tidak valid. Gunakan alamat lengkap yang diawali https://",
+    storageFail: "Data tidak bisa disimpan di browser (penyimpanan penuh atau diblokir). Unduh backup agar data tidak hilang.",
+    importInvalid: "File backup tidak valid atau bukan file ProductFlow.",
+    importOk: "Backup berhasil dipulihkan.",
+    jsonInvalid: "Format JSON dari AI tidak valid. Silakan coba klik ulang.",
+    thinkingLabel: "Mode Thinking (biaya token)",
+    thinkingLow: "Hemat — thinking minimal (disarankan)",
+    thinkingDefault: "Standar — thinking bawaan model (lebih mahal)",
+    unreadable: "Link produk tidak bisa dibaca (link pendek seperti shp.ee, halaman wajib login, atau dimuat lewat JavaScript). Gunakan link lengkap, atau tempel judul + deskripsi produk dari marketplace ke kolom teks mentah, lalu analisis lagi.",
+    urlHint: "Gunakan link lengkap, bukan link pendek (shp.ee, tk.tokopedia.com, vt.tiktok.com). Jika tetap gagal, tempel teks produk di bawah."
+  },
+  en: {
+    input: "1. Product Input",
+    intel: "2. AI Intelligence",
+    studio: "3. Content Studio",
+    copy: "Copywriting",
+    image: "Image Prompts",
+    video: "Video Prompts",
+    library: "Prompt Library",
+    quickTitle: "Quick Analyze from Product Link or Text",
+    quickSub: "Paste an e-commerce product URL (Amazon, Shopee, Tokopedia, Shopify, etc.) or raw product text. AI will extract and analyze it automatically.",
+    urlLabel: "E-Commerce Product URL",
+    urlPh: "https://...",
+    rawLabel: "Or Paste Raw Product Text / Description (Fallback for login-walled links)",
+    rawPh: "Paste product title, price, and description here...",
+    advSummary: "Manual Product Details (Optional — Auto-filled after AI analysis)",
+    name: "Product Name",
+    brand: "Brand",
+    category: "Category",
+    price: "Price (e.g. $49.00)",
+    audience: "Target Audience",
+    desc: "Summary & Key Benefits",
+    specs: "Technical Specifications",
+    analyzeNow: "Extract & Analyze Product",
+    saveOnly: "Save Only",
+    updateProd: "Update Product",
+    newp: "New Product",
+    edit: "Edit",
+    del: "Delete",
+    confirm: "Click again to Delete",
+    reanalyze: "Re-run Analysis",
+    gen: "Generate",
+    cp: "Copy",
+    copied: "Copied!",
+    saveLib: "Save to Library",
+    saved: "Saved!",
+    search: "Search library...",
+    all: "All Categories",
+    noProd: "No product selected. Add a product link or name in Product Input first.",
+    noIntel: "Tip: Run AI Intelligence first for sharper, market-aligned content.",
+    out: "Output Language",
+    ctry: "Target Market",
+    busy: "AI is analyzing...",
+    fail: "Request failed",
+    noKey: "Gemini API Key is not set. Click Settings (⚙️) at the top right to add your API Key.",
+    needInput: "Please enter a Product URL, Raw Text, or Product Name.",
+    platform: "Platform",
+    style: "Tone / Style",
+    dur: "Duration (s)",
+    aspect: "Aspect Ratio",
+    scenes: "Scenes",
+    concept: "Creative Concept",
+    dup: "Duplicate",
+    expBackup: "Download Backup (.json)",
+    impBackup: "Restore Backup",
+    upd: "Update",
+    cancel: "Cancel",
+    nolib: "Prompt library is empty.",
+    secU: "Product Understanding & USP",
+    secC: "Customer Profile & Pain Points",
+    secM: "Marketing Angles",
+    secS: "Content Strategy & Pillars",
+    secR: "Creative & Visual Direction",
+    secK: "Risks & Missing Info",
+    mismatch: "Scene durations do not match requested duration. Please regenerate.",
+    settingsTitle: "API & Data Settings",
+    apiKeyLabel: "Google Gemini API Key",
+    apiKeyPh: "AIzaSy...",
+    apiKeyHint: "Stored locally in your browser (localStorage). Get one from Google AI Studio.",
+    modelLabel: "Gemini Model",
+    searchGroundLabel: "Enable Search Grounding + URL Context (helps AI inspect public e-commerce URLs)",
+    saveSettings: "Save Settings",
+    savedProducts: "Saved Products",
+    searchSources: "Web Sources Referenced:",
+    pickProd: "Select Product", nextTo: "Continue to", analyzed: "Analyzed", draft: "Draft",
+    mainPrompt: "Main Image Prompt", masterPrompt: "Master Video Prompt", negPrompt: "Negative Prompt",
+    camLight: "Camera & Lighting", composition: "Composition", identity: "Product Identity Lock",
+    variations: "Prompt Variations", visualDir: "Visual Direction", techSpecs: "Technical Specs", scene: "Scene",
+    badUrl: "Invalid URL. Use a full address starting with https://",
+    storageFail: "Data could not be saved in this browser (storage full or blocked). Download a backup so nothing is lost.",
+    importInvalid: "Backup file is invalid or not a ProductFlow file.",
+    importOk: "Backup restored.",
+    jsonInvalid: "The AI returned invalid JSON. Please try again.",
+    thinkingLabel: "Thinking mode (token cost)",
+    thinkingLow: "Economy — minimal thinking (recommended)",
+    thinkingDefault: "Standard — model default thinking (costs more)",
+    unreadable: "The product link could not be read (short link, login wall, or JavaScript-only page). Use the full link, or paste the product title + description into the raw text box, then analyze again.",
+    urlHint: "Use the full link, not a short link (shp.ee, tk.tokopedia.com, vt.tiktok.com). If it still fails, paste the product text below."
+  }
+};
+
+// Default State
+const DEFAULT_STATE = {
+  ui: "id",
+  out: "Bahasa Indonesia",
+  country: "Indonesia",
+  theme: "auto",
+  apiKey: "",
+  model: "gemini-3.5-flash",
+  useSearch: true,
+  thinking: "low",
+  products: [],
+  selectedId: null,
+  nav: "input",
+  tab: "copy",
+  library: [],
+  query: "",
+  catFilter: "",
+  results: {}, // Isolated per product ID: { [productId]: { copy, image, video } }
+  opts: {
+    platform: "TikTok",
+    style: "Persuasive",
+    dur: "30",
+    icat: "Commercial product photography",
+    istyle: "Minimalist",
+    iaspect: "9:16",
+    vaspect: "9:16",
+    vdur: "15",
+    scenes: "3",
+    vcat: "UGC-style video"
+  }
+};
+
+const isObj = v => v && typeof v === "object" && !Array.isArray(v);
+
+function sanitizeState(raw) {
+  const src = isObj(raw) ? raw : {};
+  const st = Object.assign({}, DEFAULT_STATE, src);
+  const srcOpts = isObj(src.opts) ? src.opts : {};
+  st.opts = Object.assign({}, DEFAULT_STATE.opts, srcOpts);
+  if (srcOpts.aspect) {
+    if (!srcOpts.iaspect) st.opts.iaspect = srcOpts.aspect;
+    if (!srcOpts.vaspect) st.opts.vaspect = srcOpts.aspect;
+  }
+  delete st.opts.aspect;
+  st.products = Array.isArray(src.products) ? src.products.filter(p => isObj(p) && p.id) : [];
+  st.library = Array.isArray(src.library) ? src.library.filter(x => isObj(x) && x.id) : [];
+  st.results = isObj(src.results) ? src.results : {};
+  if (!MODELS.some(m => m.id === st.model)) st.model = DEFAULT_STATE.model;
+  if (!I18N[st.ui]) st.ui = "id";
+  if (!["auto", "light", "dark"].includes(st.theme)) st.theme = "auto";
+  if (!["input", "intel", "studio"].includes(st.nav)) st.nav = "input";
+  if (!["copy", "image", "video", "library"].includes(st.tab)) st.tab = "copy";
+  st.apiKey = typeof st.apiKey === "string" ? st.apiKey : "";
+  st.useSearch = st.useSearch !== false;
+  st.thinking = st.thinking === "default" ? "default" : "low";
+  st.query = typeof st.query === "string" ? st.query : "";
+  st.catFilter = typeof st.catFilter === "string" ? st.catFilter : "";
+  st.out = typeof st.out === "string" && st.out ? st.out : DEFAULT_STATE.out;
+  st.country = typeof st.country === "string" && st.country ? st.country : DEFAULT_STATE.country;
+  if (!st.products.some(p => p.id === st.selectedId)) st.selectedId = st.products[0]?.id || null;
+  return st;
+}
+
+let state;
+try {
+  state = sanitizeState(JSON.parse(localStorage.getItem("pfai_v2")));
+} catch (err) {
+  state = sanitizeState(null);
+}
+
+// Transient UI variables (not saved to localStorage)
+let uiTransient = {
+  busy: "",
+  error: "",
+  flash: "",
+  confirmId: null,
+  confirmTimer: null,
+  editingProductId: null,
+  editingLibId: null,
+  showSettings: false,
+  draft: {},
+  skipCapture: false,
+  detailsOpen: false,
+  notice: null,
+  storageFail: false
+};
+let clipboardPool = [];
+
+const t = key => (I18N[state.ui] && I18N[state.ui][key]) || I18N.en[key] || key;
+const uid = () => Math.random().toString(36).slice(2, 10);
+const currentProduct = () => state.products.find(p => p.id === state.selectedId);
+
+function saveState() {
+  try {
+    localStorage.setItem("pfai_v2", JSON.stringify(state));
+    uiTransient.storageFail = false;
+  } catch (err) {
+    uiTransient.storageFail = true;
+    console.warn("Storage warning:", err);
+  }
+}
+
+function applyTheme() {
+  if (state.theme === "auto") {
+    document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.setAttribute("data-theme", state.theme);
+  }
+}
+
+function copyText(text) {
+  const fallback = () => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(fallback);
+  } else {
+    fallback();
+  }
+}
+
+function setConfirm(id) {
+  uiTransient.confirmId = id;
+  if (uiTransient.confirmTimer) clearTimeout(uiTransient.confirmTimer);
+  uiTransient.confirmTimer = setTimeout(() => {
+    uiTransient.confirmId = null;
+    render();
+  }, 3000);
+}
+
+function safeUrl(u) {
+  try {
+    const x = new URL(String(u || "").trim());
+    return (x.protocol === "https:" || x.protocol === "http:") ? x.href : "";
+  } catch (err) {
+    return "";
+  }
+}
+
+function fallbackName(data) {
+  const u = safeUrl(data.url);
+  if (u) return new URL(u).hostname.replace(/^www\./, "") + " Product";
+  return (data.rawText || "Untitled").slice(0, 40) + "...";
+}
+
+function urlSlugHint(url) {
+  try {
+    const u = new URL(url);
+    const seg = u.pathname.split("/").filter(Boolean).pop() || "";
+    const clean = decodeURIComponent(seg).replace(/-i\.\d+\.\d+.*$/i, "").replace(/[-_+]+/g, " ").trim();
+    return clean.length >= 8 && /[a-z]{3}/i.test(clean) ? clean : "";
+  } catch (err) {
+    return "";
+  }
+}
+
+function clearDraft() {
+  uiTransient.draft = {};
+  uiTransient.detailsOpen = false;
+  uiTransient.skipCapture = true;
+}
+
+function captureDraft() {
+  document.querySelectorAll('[id^="f_"]').forEach(el => {
+    uiTransient.draft[el.id.slice(2)] = el.value;
+  });
+}
+
+function normalizeScenes(scenes, dur, count) {
+  const list = Array.isArray(scenes) ? scenes.filter(isObj).slice(0, count) : [];
+  if (!list.length) return list;
+  const n = list.length;
+  const equal = () => {
+    const base = Math.floor(dur / n);
+    const arr = new Array(n).fill(base);
+    arr[n - 1] = dur - base * (n - 1);
+    return arr;
+  };
+  let secs = list.map(sc => Math.max(0, Math.round(Number(sc.seconds) || 0)));
+  const sum = secs.reduce((x, y) => x + y, 0);
+  if (sum !== dur) {
+    if (sum <= 0) {
+      secs = equal();
+    } else {
+      secs = secs.map(x => Math.max(1, Math.round(x * dur / sum)));
+      secs[n - 1] = dur - secs.slice(0, -1).reduce((x, y) => x + y, 0);
+      if (secs[n - 1] < 1) secs = equal();
+    }
+  }
+  list.forEach((sc, i) => { sc.seconds = secs[i]; });
+  return list;
+}
+
+function thinkingConfigFor(model) {
+  if (state.thinking !== "low") return null;
+  if (/^gemini-2\.5-pro/.test(model)) return { thinkingBudget: 128 }; // Pro tidak bisa 0
+  if (/^gemini-2\.5-/.test(model)) return { thinkingBudget: 0 };
+  if (/^gemini-3/.test(model)) return { thinkingLevel: "low" };
+  return null;
+}
+
+// Gemini API client: key in header, optional Search + URL Context grounding, auto fallback without tools
+async function callGemini(prompt, { grounding = false, hasUrl = false } = {}) {
+  const key = (state.apiKey || "").trim();
+  if (!key) {
+    uiTransient.showSettings = true;
+    throw new Error(t("noKey"));
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent`;
+
+  const send = async (useTools, useThinking) => {
+    const payload = {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: /^gemini-2\./.test(state.model) ? { temperature: 0.4 } : {}
+    };
+    const tc = useThinking ? thinkingConfigFor(state.model) : null;
+    if (tc) payload.generationConfig.thinkingConfig = tc;
+    if (useTools) {
+      const tools = [];
+      if (hasUrl) tools.push({ url_context: {} });
+      tools.push({ google_search: {} });
+      payload.tools = tools;
+    } else {
+      payload.generationConfig.responseMimeType = "application/json";
+    }
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(payload)
+    });
+    let data = {};
+    try { data = await response.json(); } catch (err) {}
+    return { response, data };
+  };
+
+  const wantTools = Boolean(grounding && state.useSearch);
+  let { response, data } = await send(wantTools, true);
+  if (!response.ok && response.status === 400 && thinkingConfigFor(state.model)) {
+    ({ response, data } = await send(wantTools, false)); // model menolak thinkingConfig
+  }
+  if (!response.ok && response.status === 400 && wantTools) {
+    ({ response, data } = await send(false, false)); // model menolak tool grounding
+  }
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `HTTP ${response.status}`);
+  }
+
+  const candidate = data?.candidates?.[0];
+  const rawText = candidate?.content?.parts?.map(p => p.text || "").join("") || "";
+  if (!rawText) {
+    const block = data?.promptFeedback?.blockReason;
+    throw new Error(block ? `Blocked: ${block}` : "Empty response from Gemini API.");
+  }
+
+  const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+  const sources = chunks
+    .filter(c => c.web && safeUrl(c.web.uri))
+    .map(c => ({ title: c.web.title || c.web.uri, uri: safeUrl(c.web.uri) }));
+
+  const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+  const jsonString = (firstBrace !== -1 && lastBrace !== -1)
+    ? cleaned.slice(firstBrace, lastBrace + 1)
+    : cleaned;
+
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonString);
+  } catch (err) {
+    throw new Error(t("jsonInvalid"));
+  }
+  if (!isObj(parsed)) throw new Error(t("jsonInvalid"));
+
+  return { parsed, sources };
+}
+
+async function runTask(busyKey, fn) {
+  uiTransient.busy = busyKey;
+  uiTransient.error = "";
+  render();
+  try {
+    await fn();
+  } catch (err) {
+    uiTransient.error = err?.message || t("fail");
+  }
+  uiTransient.busy = "";
+  saveState();
+  render();
+}
+
+function buildProductContext(product, includeIntel) {
+  const { id, history, intel, sources, url, rawText, ...cleanProduct } = product;
+  if (!(includeIntel && intel) && rawText) cleanProduct.rawText = String(rawText).slice(0, 4000);
+  return (
+    `PRODUCT DATA (Treat verified product details as ground truth; do not fabricate medical/financial certifications; flag missing info):
+` +
+    `${JSON.stringify(cleanProduct)}
+` +
+    (includeIntel && product.intel ? `PRODUCT MARKETING INTELLIGENCE:
+${JSON.stringify(product.intel)}
+` : "") +
+    `Output Language: ${state.out}. Target Market: ${state.country}. Adapt currency, cultural nuances, and tone for this market. Return ONLY valid JSON without markdown code blocks.`
+  );
+}
+
+// Core Unified Action: Extract + Analyze Product from URL / Raw Text / Fields
+async function executeExtractAndAnalyze(productObj) {
+  const prompt = `You are a senior e-commerce product researcher and marketing strategist.
+Analyze the following product input (which may contain an e-commerce URL, raw pasted marketplace text, and/or manual fields).
+If an e-commerce URL is provided, use search grounding to look up the product title, brand, price, key features, specifications, and customer reviews/positioning.
+If you cannot actually read the page or find reliable data, do NOT invent specifications, prices or claims: leave unknown fields as empty strings and list what is missing under risks.
+Set "readable" to false if you could NOT actually read the product page or find reliable product data (short link, login wall, JavaScript-only page) AND no usable raw text or manual details were given. In that case leave all extracted fields empty and every intelligence array empty; do not write analysis about the link itself.
+
+INPUT DATA:
+URL: ${productObj.url || "(none)"}
+URL slug hint (may contain the product name): ${urlSlugHint(productObj.url) || "(none)"}
+Raw Marketplace Text: ${productObj.rawText || "(none)"}
+Manual Name: ${productObj.name || "(auto-detect)"}
+Manual Brand: ${productObj.brand || "(auto-detect)"}
+Manual Category: ${productObj.category || "(auto-detect)"}
+Manual Price: ${productObj.price || "(auto-detect)"}
+Manual Audience: ${productObj.audience || "(auto-detect)"}
+Manual Description: ${productObj.desc || "(auto-detect)"}
+Manual Specs: ${productObj.specs || "(auto-detect)"}
+
+Target Language: ${state.out}
+Target Market: ${state.country}
+
+Respond with ONLY a valid JSON object matching this exact schema:
+{
+  "readable": true,
+  "extracted": {
+    "name": "Clean product name",
+    "brand": "Brand name or Generic",
+    "category": "Product category",
+    "price": "Price with currency if found, else empty string",
+    "audience": "Primary target buyer profile",
+    "desc": "Concise summary of what the product is and its main benefits",
+    "specs": "Key specifications (size, material, weight, variants, etc.)"
+  },
+  "intelligence": {
+    "understanding": ["[FACT] or [ASSUMPTION] core summary, features, functional & emotional benefits, USP"],
+    "customer": ["[FACT] or [ASSUMPTION] target personas, pain points, buying motivations, objections"],
+    "marketing": ["Value proposition, strongest selling angles, objection handling, offer ideas"],
+    "contentStrategy": ["Content pillars, hook angles, organic & paid campaign ideas"],
+    "creative": ["Visual direction, color mood, lighting, photography & short-video style"],
+    "risks": ["Missing product data to verify, claims to avoid, marketplace/ad compliance notes"]
+  }
+}`;
+
+  const { parsed, sources } = await callGemini(prompt, {
+    grounding: Boolean((productObj.url || productObj.name) && String(productObj.rawText || "").length < 300),
+    hasUrl: Boolean(productObj.url)
+  });
+
+  const hasUserData = Boolean(productObj.rawText || productObj.desc || productObj.name);
+  const gotName = Boolean(parsed.extracted && parsed.extracted.name);
+  if (!hasUserData && (parsed.readable === false || !gotName)) {
+    throw new Error(t("unreadable"));
+  }
+
+  if (parsed.extracted) {
+    const ext = parsed.extracted;
+    productObj.name = productObj.name || ext.name || "";
+    productObj.brand = productObj.brand || ext.brand || "";
+    productObj.category = productObj.category || ext.category || "";
+    productObj.price = productObj.price || ext.price || "";
+    productObj.audience = productObj.audience || ext.audience || "";
+    productObj.desc = productObj.desc || ext.desc || "";
+    productObj.specs = productObj.specs || ext.specs || "";
+  }
+  if (parsed.intelligence) {
+    productObj.intel = parsed.intelligence;
+    productObj.history = (productObj.history || []).concat({ at: Date.now() });
+  }
+  if (sources && sources.length) {
+    productObj.sources = sources;
+  }
+}
+
+// UI Helpers
+function selectOpt(key, list) {
+  if (!list.some(v => String(v) === String(state.opts[key]))) state.opts[key] = String(list[0]);
+  return `<select data-c="opt" data-k="${key}">${list.map(val =>
+    `<option value="${escapeHtml(val)}" ${String(state.opts[key]) === String(val) ? "selected" : ""}>${escapeHtml(val)}</option>`
+  ).join("")}</select>`;
+}
+
+function copyButton(text) {
+  clipboardPool.push(text);
+  const idx = clipboardPool.length - 1;
+  return `<button class="btn g sm" data-a="cp" data-i="${idx}">${t("cp")}</button>`;
+}
+
+function saveToLibButton(cat, index) {
+  return `<button class="btn o sm" data-a="savelib" data-k="${cat}" data-i="${index}">${t("saveLib")}</button>`;
+}
+
+function renderHeader() {
+  const themeIcon = state.theme === "dark" ? "🌙" : state.theme === "light" ? "☀️" : "🌓";
+  return `
+  <header>
+    <div class="logo">ProductFlow <span>AI</span></div>
+    <select data-c="selp" title="Active Product">
+      <option value="">— ${t("pickProd")} —</option>
+      ${state.products.map(p => `<option value="${p.id}" ${p.id === state.selectedId ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+    </select>
+    <select data-c="ui" title="UI Language">
+      <option value="id" ${state.ui === "id" ? "selected" : ""}>ID</option>
+      <option value="en" ${state.ui === "en" ? "selected" : ""}>EN</option>
+    </select>
+    <select data-c="out" title="${t("out")}">
+      ${LANGUAGES.map(l => `<option value="${escapeHtml(l)}" ${l === state.out ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}
+    </select>
+    <input data-c="ctry" value="${escapeHtml(state.country)}" placeholder="${t("ctry")}" title="${t("ctry")}" style="max-width:120px">
+    <button class="btn o sm" data-a="toggleTheme" title="Theme">${themeIcon}</button>
+    <button class="btn g sm" data-a="openSettings" title="API Settings">⚙️</button>
+  </header>
+  <nav>
+    ${[["input", "input"], ["intel", "intel"], ["studio", "studio"]].map(([key, labelKey]) =>
+      `<button data-a="nav" data-v="${key}" class="${state.nav === key ? "on" : ""}">${t(labelKey)}</button>`
+    ).join("")}
+  </nav>`;
+}
+
+function renderSettingsModal() {
+  if (!uiTransient.showSettings) return "";
+  return `
+  <div class="modal-backdrop" data-a="closeSettingsBackdrop">
+    <div class="modal">
+      <div class="row" style="margin-bottom:10px">
+        <h2 style="margin-right:auto">${t("settingsTitle")}</h2>
+        <button class="btn o sm" data-a="closeSettings">✕</button>
+      </div>
+      <label>${t("apiKeyLabel")}</label>
+      <input type="password" id="set_apikey" value="${escapeHtml(state.apiKey)}" placeholder="${t("apiKeyPh")}">
+      <p class="mut" style="margin:4px 0 10px">${t("apiKeyHint")}</p>
+
+      <label>${t("modelLabel")}</label>
+      <select id="set_model">
+        ${MODELS.map(m => `<option value="${m.id}" ${state.model === m.id ? "selected" : ""}>${escapeHtml(m.label)}</option>`).join("")}
+      </select>
+
+      <label>${t("thinkingLabel")}</label>
+      <select id="set_thinking">
+        <option value="low" ${state.thinking !== "default" ? "selected" : ""}>${t("thinkingLow")}</option>
+        <option value="default" ${state.thinking === "default" ? "selected" : ""}>${t("thinkingDefault")}</option>
+      </select>
+
+      <label class="row" style="margin-top:12px;cursor:pointer;color:var(--ink)">
+        <input type="checkbox" id="set_search" ${state.useSearch ? "checked" : ""} style="width:auto">
+        <span>${t("searchGroundLabel")}</span>
+      </label>
+
+      <div class="row" style="margin-top:16px">
+        <button class="btn" data-a="saveSettings" style="flex:1">${t("saveSettings")}</button>
+      </div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+      <div class="row">
+        <button class="btn o sm" data-a="downloadBackup" style="flex:1">${t("expBackup")}</button>
+        <label class="btn o sm" style="flex:1;margin:0;cursor:pointer;text-align:center">
+          ${t("impBackup")}
+          <input type="file" accept=".json" data-c="importBackup" style="display:none">
+        </label>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderInputView() {
+  const editing = state.products.find(p => p.id === uiTransient.editingProductId) || {};
+  const val = k => escapeHtml(k in uiTransient.draft ? uiTransient.draft[k] : (editing[k] || ""));
+  const isBusy = uiTransient.busy === "extract";
+
+  return `
+  <div class="card">
+    <div class="row">
+      <h2 style="margin-right:auto">${editing.id ? `${t("edit")}: ${escapeHtml(editing.name)}` : t("quickTitle")}</h2>
+      ${editing.id ? `<button class="btn o sm" data-a="cancelEdit">${t("cancel")}</button>` : ""}
+    </div>
+    <p class="mut" style="margin-top:2px">${t("quickSub")}</p>
+
+    <label>${t("urlLabel")}</label>
+    <input type="url" id="f_url" value="${val("url")}" placeholder="${t("urlPh")}">
+    <div class="mut" style="margin-top:4px">${t("urlHint")}</div>
+
+    <label>${t("rawLabel")}</label>
+    <textarea id="f_rawText" placeholder="${t("rawPh")}">${val("rawText")}</textarea>
+
+    <details id="adv" ${(editing.id || uiTransient.detailsOpen) ? "open" : ""}>
+      <summary>${t("advSummary")}</summary>
+      <div class="grid" style="margin-top:8px">
+        <div>
+          <label>${t("name")}</label>
+          <input id="f_name" value="${val("name")}">
+        </div>
+        <div>
+          <label>${t("brand")}</label>
+          <input id="f_brand" value="${val("brand")}">
+        </div>
+        <div>
+          <label>${t("category")}</label>
+          <input id="f_category" value="${val("category")}">
+        </div>
+        <div>
+          <label>${t("price")}</label>
+          <input id="f_price" value="${val("price")}">
+        </div>
+      </div>
+      <label>${t("audience")}</label>
+      <input id="f_audience" value="${val("audience")}">
+      <label>${t("desc")}</label>
+      <textarea id="f_desc" style="min-height:65px">${val("desc")}</textarea>
+      <label>${t("specs")}</label>
+      <textarea id="f_specs" style="min-height:65px">${val("specs")}</textarea>
+    </details>
+
+    ${uiTransient.flash ? `<div class="err-box">${escapeHtml(uiTransient.flash)}</div>` : ""}
+    ${uiTransient.error ? `<div class="err-box">${escapeHtml(uiTransient.error)}</div>` : ""}
+
+    <div class="row" style="margin-top:16px">
+      <button class="btn" data-a="extractAndAnalyze" ${isBusy ? "disabled" : ""} style="flex:2;min-width:200px">
+        ${isBusy ? `⏳ ${t("busy")}` : `✨ ${t("analyzeNow")}`}
+      </button>
+      <button class="btn g" data-a="saveProductOnly" ${isBusy ? "disabled" : ""} style="flex:1">
+        ${editing.id ? t("updateProd") : t("saveOnly")}
+      </button>
+    </div>
+  </div>
+
+  ${state.products.length ? `<h3 style="margin:18px 4px 6px;color:var(--mut)">${t("savedProducts")} (${state.products.length})</h3>` : ""}
+  ${state.products.map(p => `
+    <div class="card row" style="padding:14px 16px">
+      <div style="margin-right:auto;min-width:180px">
+        <div style="font-weight:700">${escapeHtml(p.name)}</div>
+        <div class="mut">${escapeHtml([p.brand, p.category, p.price].filter(Boolean).join(" · "))}</div>
+        <div style="margin-top:4px">
+          ${p.intel ? `<span class="badge ok">✓ ${t("analyzed")}</span>` : `<span class="badge warn">${t("draft")}</span>`}
+          ${p.url ? `<span class="badge">🔗 URL</span>` : ""}
+        </div>
+      </div>
+      <button class="btn g sm" data-a="pickProduct" data-id="${p.id}">${t("intel")}</button>
+      <button class="btn o sm" data-a="editProduct" data-id="${p.id}">${t("edit")}</button>
+      <button class="btn d sm" data-a="delProduct" data-id="${p.id}">
+        ${uiTransient.confirmId === p.id ? t("confirm") : t("del")}
+      </button>
+    </div>
+  `).join("")}`;
+}
+
+function renderIntelView(product) {
+  if (!product) return `<div class="card mut">${t("noProd")}</div>`;
+  const isBusy = uiTransient.busy === "analyze";
+  const sections = [
+    ["understanding", "secU"],
+    ["customer", "secC"],
+    ["marketing", "secM"],
+    ["contentStrategy", "secS"],
+    ["creative", "secR"],
+    ["risks", "secK"]
+  ];
+
+  return `
+  <div class="card">
+    <div class="row">
+      <div style="margin-right:auto">
+        <h2>${escapeHtml(product.name)}</h2>
+        <div class="mut">${escapeHtml([product.brand, product.category, product.price].filter(Boolean).join(" · "))}</div>
+      </div>
+      <button class="btn" data-a="reanalyzeProduct" ${isBusy ? "disabled" : ""}>
+        ${isBusy ? `⏳ ${t("busy")}` : `🔄 ${product.intel ? t("reanalyze") : t("analyzeNow")}`}
+      </button>
+    </div>
+    ${product.desc ? `<p style="margin:10px 0 0;font-size:14px">${escapeHtml(product.desc)}</p>` : ""}
+    ${product.sources && product.sources.length ? `
+      <div class="sources">
+        <b>${t("searchSources")}</b>
+        ${product.sources.slice(0, 4).map(src => { const u = safeUrl(src.uri); return u ? `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(src.title)}</a>` : ""; }).join("")}
+      </div>` : ""}
+    ${uiTransient.error ? `<div class="err-box">${escapeHtml(uiTransient.error)}</div>` : ""}
+  </div>
+
+  ${product.intel ? `
+    <div class="grid">
+      ${sections.map(([key, labelKey]) => {
+        const items = [].concat(product.intel[key] || []).map(x => typeof x === "string" ? x : JSON.stringify(x));
+        return `
+        <div class="card">
+          <div class="row">
+            <h3 style="margin-right:auto">${t(labelKey)}</h3>
+            ${copyButton(items.join("\n"))}
+          </div>
+          <ul>${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
+        </div>`;
+      }).join("")}
+    </div>
+    <div class="row" style="margin-top:8px;justify-content:flex-end">
+      <button class="btn" data-a="nav" data-v="studio">${t("nextTo")} ${t("studio")} →</button>
+    </div>
+  ` : ""}`;
+}
+
+function renderResultBlock(title, value) {
+  if (!value) return "";
+  const raw = typeof value === "string" ? value : Array.isArray(value) ? value.join("\n") : JSON.stringify(value, null, 2);
+  return `
+  <div class="card">
+    <div class="row">
+      <h3 style="margin-right:auto">${escapeHtml(title)}</h3>
+      ${copyButton(raw)}
+    </div>
+    <pre>${escapeHtml(raw)}</pre>
+  </div>`;
+}
+
+function renderStudioView(product) {
+  const tabs = ["copy", "image", "video", "library"];
+  let html = `<div class="tabs">${tabs.map(k =>
+    `<button data-a="tab" data-v="${k}" class="${state.tab === k ? "on" : ""}">${t(k)}</button>`
+  ).join("")}</div>`;
+
+  if (state.tab === "library") return html + renderLibraryView();
+  if (!product) return html + `<div class="card mut">${t("noProd")}</div>`;
+
+  const isBusy = uiTransient.busy === state.tab;
+  html += `<div class="card">`;
+  if (!product.intel) {
+    html += `<div class="info-box">${t("noIntel")}</div>`;
+  }
+
+  if (state.tab === "copy") {
+    html += `<div class="grid">
+      <div><label>${t("platform")}</label>${selectOpt("platform", ["TikTok", "Instagram", "Shopee / Tokopedia", "Facebook", "YouTube Shorts", "X / Threads", "General Ads"])}</div>
+      <div><label>${t("style")}</label>${selectOpt("style", ["Persuasive", "Storytelling", "UGC-style", "Direct selling", "Soft selling", "Educational", "Emotional", "Luxury", "Minimalist", "Friendly"])}</div>
+      <div><label>${t("dur")}</label>${selectOpt("dur", [15, 30, 45, 60, 90])}</div>
+    </div>`;
+  } else if (state.tab === "image") {
+    html += `<div class="grid">
+      <div><label>${t("category")}</label>${selectOpt("icat", ["Commercial product photography", "Lifestyle product photography", "Social media advertisement", "E-commerce banner", "Promotional poster", "Minimalist product advertising", "Luxury product advertising", "Product launch", "Infographic"])}</div>
+      <div><label>${t("style")}</label>${selectOpt("istyle", ["Minimalist", "Lifestyle", "Editorial", "Bold", "Natural", "Luxury"])}</div>
+      <div><label>${t("aspect")}</label>${selectOpt("iaspect", ["9:16", "1:1", "4:5", "16:9", "3:4"])}</div>
+    </div>`;
+  } else if (state.tab === "video") {
+    html += `<div class="grid">
+      <div><label>${t("category")}</label>${selectOpt("vcat", ["UGC-style video", "Problem-solution video", "Product showcase", "Product demonstration", "Cinematic commercial", "Storytelling commercial", "Short-form social video", "Product launch"])}</div>
+      <div><label>${t("dur")}</label>${selectOpt("vdur", [5, 10, 15, 30, 60])}</div>
+      <div><label>${t("scenes")}</label>${selectOpt("scenes", [1, 2, 3, 4, 5, 6])}</div>
+      <div><label>${t("aspect")}</label>${selectOpt("vaspect", ["9:16", "16:9", "1:1", "4:5"])}</div>
+    </div>`;
+  }
+
+  html += `${uiTransient.error ? `<div class="err-box">${escapeHtml(uiTransient.error)}</div>` : ""}
+    <div class="row" style="margin-top:14px">
+      <button class="btn" data-a="generateContent" data-k="${state.tab}" ${isBusy ? "disabled" : ""}>
+        ${isBusy ? `⏳ ${t("busy")}` : `✨ ${t("gen")}`}
+      </button>
+    </div>
+  </div>`;
+
+  // Isolated results per product ID
+  const prodRes = state.results[product.id] || {};
+  const res = prodRes[state.tab];
+
+  if (state.tab === "copy" && Array.isArray(res)) {
+    html += res.map((item, idx) => `
+      <div class="card">
+        <div class="row">
+          <span class="badge" style="margin-right:auto">${escapeHtml(item.type)}</span>
+          ${copyButton(item.text)}
+          ${saveToLibButton("copy", idx)}
+        </div>
+        <pre>${escapeHtml(item.text)}</pre>
+      </div>
+    `).join("");
+  }
+
+  if (state.tab === "image" && res) {
+    html += renderResultBlock(t("concept"), res.concept)
+      + renderResultBlock(t("mainPrompt"), res.mainPrompt)
+      + renderResultBlock(t("negPrompt"), res.negativePrompt)
+      + renderResultBlock(t("camLight"), res.camera)
+      + renderResultBlock(t("composition"), res.composition)
+      + renderResultBlock(t("identity"), res.identity)
+      + renderResultBlock(t("variations"), res.variations)
+      + `<div class="row" style="margin-top:8px">${saveToLibButton("image", 0)}</div>`;
+  }
+
+  if (state.tab === "video" && res) {
+    html += renderResultBlock(t("concept"), res.concept)
+      + renderResultBlock(t("masterPrompt"), res.mainPrompt)
+      + renderResultBlock(t("visualDir"), res.visualDirection)
+      + (res.scenes || []).map((sc, idx) => `
+        <div class="card">
+          <h3>${t("scene")} ${idx + 1} · ${escapeHtml(sc.seconds)}s</h3>
+          <ul>
+            ${["visual", "placement", "camera", "lighting", "action", "voiceover", "onScreen", "transition"].map(k =>
+              sc[k] ? `<li><b>${k}:</b> ${escapeHtml(sc[k])}</li>` : ""
+            ).join("")}
+          </ul>
+        </div>
+      `).join("")
+      + renderResultBlock(t("negPrompt"), res.negativePrompt)
+      + renderResultBlock(t("techSpecs"), res.technical)
+      + `<div class="row" style="margin-top:8px">${saveToLibButton("video", 0)}</div>`;
+  }
+
+  return html;
+}
+
+function renderLibraryView() {
+  const q = state.query.toLowerCase();
+  const filtered = state.library.filter(item =>
+    (!state.catFilter || item.cat === state.catFilter) &&
+    (!q || `${item.title} ${item.content} ${item.product}`.toLowerCase().includes(q))
+  );
+
+  return `
+  <div class="card row">
+    <input data-c="query" value="${escapeHtml(state.query)}" placeholder="${t("search")}" style="flex:2;min-width:160px">
+    <select data-c="catFilter" style="flex:1;min-width:130px">
+      <option value="">${t("all")}</option>
+      ${["copy", "image", "video"].map(c => `<option value="${c}" ${state.catFilter === c ? "selected" : ""}>${t(c)}</option>`).join("")}
+    </select>
+    <button class="btn o sm" data-a="downloadBackup">${t("expBackup")}</button>
+  </div>
+  ${filtered.length ? filtered.map(item => `
+    <div class="card">
+      <div class="row">
+        <b style="margin-right:auto">${escapeHtml(item.title)}</b>
+        <span class="badge">${t(item.cat)}</span>
+        <span class="badge">${escapeHtml(item.lang)}</span>
+      </div>
+      <div class="mut" style="margin-top:4px">${escapeHtml(item.product)} · ${new Date(item.mod).toLocaleDateString()}</div>
+      ${uiTransient.editingLibId === item.id
+        ? `<textarea id="le" style="margin-top:8px">${escapeHtml(item.content)}</textarea>`
+        : `<pre>${escapeHtml(item.content)}</pre>`}
+      <div class="row" style="margin-top:10px">
+        ${copyButton(item.content)}
+        ${uiTransient.editingLibId === item.id
+          ? `<button class="btn sm" data-a="saveLibEdit" data-id="${item.id}">${t("upd")}</button>`
+          : `<button class="btn o sm" data-a="editLib" data-id="${item.id}">${t("edit")}</button>`}
+        <button class="btn o sm" data-a="dupLib" data-id="${item.id}">${t("dup")}</button>
+        <button class="btn d sm" data-a="delLib" data-id="${item.id}">
+          ${uiTransient.confirmId === item.id ? t("confirm") : t("del")}
+        </button>
+      </div>
+    </div>
+  `).join("") : `<div class="card mut">${t("nolib")}</div>`}`;
+}
+
+function renderNotices() {
+  let h = "";
+  if (uiTransient.storageFail) h += `<div class="warn-box">${t("storageFail")}</div>`;
+  if (uiTransient.notice) {
+    h += `<div class="${uiTransient.notice.type === "err" ? "err-box" : "info-box"} row"><span style="margin-right:auto">${escapeHtml(uiTransient.notice.text)}</span><button class="btn o sm" data-a="dismissNotice">✕</button></div>`;
+  }
+  return h;
+}
+
+function render() {
+  if (uiTransient.skipCapture) uiTransient.skipCapture = false;
+  else captureDraft();
+  clipboardPool = [];
+  applyTheme();
+  const prod = currentProduct();
+  $("#app").innerHTML =
+    renderHeader() +
+    `<main>${renderNotices()}${
+      state.nav === "input" ? renderInputView() :
+      state.nav === "intel" ? renderIntelView(prod) :
+      renderStudioView(prod)
+    }</main>` +
+    renderSettingsModal();
+  document.documentElement.lang = state.ui;
+}
+
+const getField = id => ($("#f_" + id)?.value || "").trim();
+
+function readFormIntoProduct(existing = {}) {
+  return Object.assign({}, existing, {
+    url: getField("url"),
+    rawText: getField("rawText"),
+    name: getField("name"),
+    brand: getField("brand"),
+    category: getField("category"),
+    price: getField("price"),
+    audience: getField("audience"),
+    desc: getField("desc"),
+    specs: getField("specs")
+  });
+}
+
+// Event Actions
+const ACTIONS = {
+  nav: btn => { state.nav = btn.dataset.v; uiTransient.error = ""; uiTransient.notice = null; },
+  tab: btn => { state.tab = btn.dataset.v; uiTransient.error = ""; },
+  toggleTheme: () => {
+    const order = ["auto", "light", "dark"];
+    state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
+  },
+  openSettings: () => { uiTransient.showSettings = true; },
+  closeSettings: () => { uiTransient.showSettings = false; },
+  closeSettingsBackdrop: (btn, ev) => {
+    if (ev && ev.target !== btn) return true; // klik di dalam modal: abaikan
+    uiTransient.showSettings = false;
+  },
+  dismissNotice: () => { uiTransient.notice = null; },
+  saveSettings: () => {
+    state.apiKey = ($("#set_apikey")?.value || "").trim();
+    state.model = $("#set_model")?.value || DEFAULT_STATE.model;
+    state.useSearch = Boolean($("#set_search")?.checked);
+    state.thinking = $("#set_thinking")?.value === "default" ? "default" : "low";
+    uiTransient.showSettings = false;
+    uiTransient.error = "";
+  },
+  saveProductOnly: () => {
+    const data = readFormIntoProduct();
+    if (!data.url && !data.rawText && !data.name) {
+      uiTransient.flash = t("needInput");
+      return;
+    }
+    if (data.url) {
+      data.url = safeUrl(data.url);
+      if (!data.url) { uiTransient.flash = t("badUrl"); return; }
+    }
+    uiTransient.flash = "";
+    if (!data.name) data.name = fallbackName(data);
+    const existing = state.products.find(p => p.id === uiTransient.editingProductId);
+    if (existing) {
+      Object.assign(existing, data);
+    } else {
+      const created = Object.assign({ id: uid() }, data);
+      state.products.unshift(created);
+      state.selectedId = created.id;
+    }
+    uiTransient.editingProductId = null;
+    clearDraft();
+  },
+  extractAndAnalyze: () => {
+    const data = readFormIntoProduct();
+    if (!data.url && !data.rawText && !data.name) {
+      uiTransient.flash = t("needInput");
+      return;
+    }
+    if (data.url) {
+      data.url = safeUrl(data.url);
+      if (!data.url) { uiTransient.flash = t("badUrl"); return; }
+    }
+    uiTransient.flash = "";
+    runTask("extract", async () => {
+      const existing = state.products.find(p => p.id === uiTransient.editingProductId);
+      const work = Object.assign({}, existing || { id: uid() }, data);
+      await executeExtractAndAnalyze(work); // jika gagal, produk & form tidak berubah
+      if (!work.name) work.name = fallbackName(work);
+      if (existing) Object.assign(existing, work);
+      else state.products.unshift(work);
+      state.selectedId = work.id;
+      uiTransient.editingProductId = null;
+      clearDraft();
+      state.nav = "intel";
+    });
+    return true;
+  },
+  reanalyzeProduct: () => {
+    const prod = currentProduct();
+    if (!prod) return;
+    runTask("analyze", async () => {
+      const work = Object.assign({}, prod);
+      await executeExtractAndAnalyze(work);
+      Object.assign(prod, work);
+    });
+    return true;
+  },
+  pickProduct: btn => { state.selectedId = btn.dataset.id; state.nav = "intel"; },
+  editProduct: btn => { uiTransient.editingProductId = btn.dataset.id; clearDraft(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+  cancelEdit: () => { uiTransient.editingProductId = null; uiTransient.flash = ""; clearDraft(); },
+  delProduct: btn => {
+    const id = btn.dataset.id;
+    if (uiTransient.confirmId !== id) {
+      setConfirm(id);
+      return;
+    }
+    state.products = state.products.filter(p => p.id !== id);
+    delete state.results[id];
+    if (uiTransient.editingProductId === id) { uiTransient.editingProductId = null; clearDraft(); }
+    if (state.selectedId === id) state.selectedId = state.products[0]?.id || null;
+    uiTransient.confirmId = null;
+  },
+  generateContent: btn => {
+    const prod = currentProduct();
+    const cat = btn.dataset.k;
+    const o = state.opts;
+    if (!prod) return;
+
+    runTask(cat, async () => {
+      let result;
+      if (cat === "copy") {
+        const prompt = `${buildProductContext(prod, true)}
+You are a senior direct-response & social media copywriter.
+Platform: ${o.platform}. Style: ${o.style}. Video script target length: ${o.dur} seconds.
+Return ONLY valid JSON:
+{"items":[{"type":"hook|headline|ad copy|caption|product description|video script|story|cta|hashtags|carousel|slogan","text":"..."}]}
+Generate at least 11 diverse, ready-to-post items tailored for ${o.platform}.`;
+        const { parsed } = await callGemini(prompt);
+        result = (Array.isArray(parsed.items) ? parsed.items : []).filter(i => isObj(i) && i.text).map(i => ({ type: String(i.type || "copy"), text: String(i.text) }));
+      } else if (cat === "image") {
+        const prompt = `${buildProductContext(prod, true)}
+You are an expert AI image prompt engineer (Midjourney, Imagen 3, Flux).
+Category: ${o.icat}. Visual style: ${o.istyle}. Aspect ratio: ${o.iaspect}.
+Return ONLY valid JSON:
+{"title":"","concept":"","mainPrompt":"detailed prompt in English for best image model rendering","negativePrompt":"","camera":"","composition":"","identity":"strict instructions to preserve real product packaging, shape, colors, and brand details","variations":["variation 1","variation 2"]}`;
+        const { parsed } = await callGemini(prompt);
+        result = parsed;
+      } else if (cat === "video") {
+        const dur = Number(o.vdur);
+        const count = Number(o.scenes);
+        const basePrompt = `${buildProductContext(prod, true)}
+You are an expert AI video commercial director & prompt engineer (Veo, Sora, Runway, Kling).
+Concept: ${o.vcat}. Total duration: ${dur} seconds. Exact scene count: ${count}. Aspect ratio: ${o.vaspect}.
+Return ONLY valid JSON:
+{"title":"","concept":"","mainPrompt":"","visualDirection":"","negativePrompt":"","technical":"","scenes":[{"seconds":0,"visual":"","placement":"","camera":"","lighting":"","action":"","voiceover":"","onScreen":"","transition":""}]}
+CRITICAL RULE: The "scenes" array MUST have exactly ${count} items, and the sum of "seconds" across all scenes MUST equal exactly ${dur}.`;
+        const valid = p => {
+          const sc = Array.isArray(p.scenes) ? p.scenes : [];
+          return sc.length === count;
+        };
+        let { parsed } = await callGemini(basePrompt);
+        if (!valid(parsed)) {
+          // retry (berbayar) hanya jika jumlah scene salah; total detik dikoreksi lokal tanpa panggilan API
+          ({ parsed } = await callGemini(basePrompt + `\nYour previous answer was invalid. Return exactly ${count} scenes whose seconds add up to exactly ${dur}.`));
+        }
+        parsed.scenes = normalizeScenes(parsed.scenes, dur, count);
+        result = parsed;
+      }
+
+      state.results[prod.id] = state.results[prod.id] || {};
+      state.results[prod.id][cat] = result;
+    });
+    return true;
+  },
+  cp: btn => {
+    copyText(clipboardPool[btn.dataset.i]);
+    const orig = t("cp");
+    btn.textContent = t("copied");
+    setTimeout(() => { if (btn) btn.textContent = orig; }, 1500);
+    return true;
+  },
+  savelib: btn => {
+    const prod = currentProduct();
+    const cat = btn.dataset.k;
+    const res = state.results[prod.id]?.[cat];
+    if (!res) return true;
+
+    let title, content;
+    if (cat === "copy") {
+      const item = res[btn.dataset.i];
+      title = `${item.type} · ${prod.name}`;
+      content = item.text;
+    } else {
+      title = res.title || `${t(cat)} · ${prod.name}`;
+      content = (res.mainPrompt || "") + (cat === "video"
+        ? "\n\n" + (res.scenes || []).map((s, i) => `Scene ${i + 1} (${s.seconds}s): ${s.visual} | Camera: ${s.camera} | VO: ${s.voiceover}`).join("\n")
+        : "");
+    }
+
+    state.library.unshift({
+      id: uid(),
+      title,
+      product: prod.name,
+      cat,
+      content,
+      lang: state.out,
+      country: state.country,
+      created: Date.now(),
+      mod: Date.now()
+    });
+    saveState();
+    const orig = t("saveLib");
+    btn.textContent = t("saved");
+    setTimeout(() => { if (btn) btn.textContent = orig; }, 1500);
+    return true;
+  },
+  editLib: btn => { uiTransient.editingLibId = btn.dataset.id; },
+  saveLibEdit: btn => {
+    const item = state.library.find(x => x.id === btn.dataset.id);
+    if (item) {
+      item.content = $("#le")?.value || item.content;
+      item.mod = Date.now();
+    }
+    uiTransient.editingLibId = null;
+  },
+  dupLib: btn => {
+    const item = state.library.find(x => x.id === btn.dataset.id);
+    if (item) {
+      state.library.unshift(Object.assign({}, item, {
+        id: uid(),
+        title: `${item.title} (Copy)`,
+        created: Date.now(),
+        mod: Date.now()
+      }));
+    }
+  },
+  delLib: btn => {
+    const id = btn.dataset.id;
+    if (uiTransient.confirmId !== id) {
+      setConfirm(id);
+      return;
+    }
+    state.library = state.library.filter(x => x.id !== id);
+    uiTransient.confirmId = null;
+  },
+  downloadBackup: () => {
+    const exportData = Object.assign({}, state, { apiKey: "" }); // Strip API key for safety
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ProductFlow_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    return true;
+  }
+};
+
+document.addEventListener("toggle", ev => {
+  if (ev.target && ev.target.id === "adv") uiTransient.detailsOpen = ev.target.open;
+}, true);
+
+document.addEventListener("click", ev => {
+  const btn = ev.target.closest("[data-a]");
+  if (!btn) return;
+  const skipRender = ACTIONS[btn.dataset.a]?.(btn, ev);
+  if (!skipRender) {
+    saveState();
+    render();
+  }
+});
+
+const CHANGE_HANDLERS = {
+  selp: el => { state.selectedId = el.value || null; uiTransient.error = ""; },
+  ui: el => { state.ui = el.value; },
+  out: el => { state.out = el.value; },
+  ctry: el => { state.country = el.value.trim() || state.country; },
+  opt: el => { state.opts[el.dataset.k] = el.value; },
+  catFilter: el => { state.catFilter = el.value; },
+  importBackup: el => {
+    const file = el.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        if (!isObj(imported) || (!Array.isArray(imported.products) && !Array.isArray(imported.library))) {
+          throw new Error("invalid");
+        }
+        const keepKey = state.apiKey;
+        state = sanitizeState(Object.assign({}, imported, { apiKey: keepKey }));
+        uiTransient.showSettings = false;
+        uiTransient.editingProductId = null;
+        clearDraft();
+        uiTransient.notice = { type: "ok", text: t("importOk") };
+        saveState();
+        render();
+      } catch (err) {
+        uiTransient.notice = { type: "err", text: t("importInvalid") };
+        render();
+      }
+    };
+    reader.onerror = () => {
+      uiTransient.notice = { type: "err", text: t("importInvalid") };
+      render();
+    };
+    reader.readAsText(file);
+  }
+};
+
+document.addEventListener("change", ev => {
+  const el = ev.target.closest("[data-c]");
+  if (!el || el.dataset.c === "query") return;
+  CHANGE_HANDLERS[el.dataset.c]?.(el);
+  saveState();
+  render();
+});
+
+document.addEventListener("input", ev => {
+  const el = ev.target;
+  if (el.dataset?.c === "query") {
+    state.query = el.value;
+    saveState();
+    const pos = el.selectionStart;
+    render();
+    const input = document.querySelector('[data-c="query"]');
+    if (input) {
+      input.focus();
+      input.setSelectionRange(pos, pos);
+    }
+  }
+});
+
+render();
+</script>
+</body>
+</html>
