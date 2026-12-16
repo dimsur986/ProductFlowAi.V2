@@ -1432,7 +1432,7 @@ function renderLibItem(item) {
           : `<button class="btn o sm" data-a="editLib" data-id="${item.id}">${t("edit")}</button>`}
         <button class="btn o sm" data-a="favLib" data-id="${item.id}" aria-pressed="${Boolean(item.fav)}">${item.fav ? "★ " + L("Favorit","Favorite") : "☆ " + L("Jadikan favorit","Add favorite")}</button>
         ${item.cat === "copy" ? `<button class="btn o sm" data-a="reuseLib" data-id="${item.id}">${L("Gunakan lagi","Reuse")}</button>` : ""}
-        <button class="btn o sm" data-a="dupLib" data-id="${item.id}">${t("dup")}</button>
+        ${openBtn(item)}<button class="btn o sm" data-a="dupLib" data-id="${item.id}">${t("dup")}</button>
         <button class="btn d sm" data-a="delLib" data-id="${item.id}">
           ${uiTransient.confirmId === item.id ? t("confirm") : t("del")}
         </button>
@@ -1488,6 +1488,8 @@ function renderLibraryView() {
 
 function renderNotices() {
   let h = "";
+  const cp = currentProduct();
+  if (cp && cp.outdated && state.nav !== "input") h += `<div class="warn-box row"><span style="margin-right:auto">${L("Data produk berubah: analisis & konten lama mungkin kedaluwarsa (tidak dihapus).", "Product data changed: old analysis and content may be outdated (not deleted).")}</span><button class="btn sm" data-a="reanalyzeProduct">${t("reanalyze")}</button><button class="btn o sm" data-a="keepAnalysis">${L("Tetap pakai", "Keep")}</button></div>`;
   if (uiTransient.storageFail) h += `<div class="warn-box">${t("storageFail")}</div>`;
   if (uiTransient.notice) {
     h += `<div class="${uiTransient.notice.type === "err" ? "err-box" : "info-box"} row"><span style="margin-right:auto">${escapeHtml(uiTransient.notice.text)}</span><button class="btn o sm" data-a="dismissNotice">✕</button></div>`;
@@ -1896,28 +1898,8 @@ render();
 /* Tambalan ProductFlow: tempel tepat sebelum </body>, setelah script utama */
 
 // 1. Model terbaru
-MODELS.splice(0, MODELS.length,
-  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Recommended)" },
-  { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
-  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Fast, Cheap)" },
-  { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite" },
-  { id: "gemini-3-flash-preview", label: "Gemini 3 Flash (Preview)" },
-  { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (Preview)" }
-);
-DEFAULT_STATE.model = "gemini-3.8-flash";
 I18N.id.thinkingLow = "Hemat — thinking rendah (disarankan)";
 I18N.en.thinkingLow = "Economy — low thinking (recommended)";
-
-// 2. Tutup celah XSS dari file backup
-const baseSanitize = sanitizeState;
-sanitizeState = raw => {
-  const st = baseSanitize(raw);
-  const safeId = x => /^[\w-]+$/.test(String(x.id));
-  st.products = st.products.filter(safeId);
-  st.library = st.library.filter(x => safeId(x) && ["copy", "image", "video"].includes(x.cat));
-  if (!st.products.some(p => p.id === st.selectedId)) st.selectedId = st.products[0]?.id || null;
-  return st;
-};
 
 // 3. Nama sementara dan hasil AI lama bisa diperbarui
 const AI_KEYS = ["name", "brand", "category", "price", "audience", "desc", "specs"];
@@ -1947,12 +1929,7 @@ ACTIONS.saveProductOnly = (...args) => {
   // Perubahan data sumber maupun detail produk membuat analisis/konten lama kedaluwarsa.
   if (p) {
     const changed = ["url", "rawText", ...AI_KEYS].some(k => getField(k) !== String(p[k] || "").trim());
-    if (changed) {
-      delete p.intel;
-      delete p.sources;
-      delete p.analysisNote;
-      delete state.results[p.id];
-    }
+    if (changed && p.intel) p.outdated = true; // ditandai kedaluwarsa, tidak dihapus
   }
   return baseSave(...args);
 };
@@ -1969,34 +1946,6 @@ runTask = (key, fn) => {
   if (!uiTransient.busy) return baseRunTask(key, fn);
   uiTransient.notice = { type: "err", text: "Tunggu proses AI sebelumnya selesai." };
   render();
-};
-
-// 5. Prompt siap salin per scene
-const baseStudio = renderStudioView;
-renderStudioView = product => {
-  let html = baseStudio(product);
-  const res = product && state.tab === "video" && state.results[product.id]?.video;
-  if (!res || !Array.isArray(res.scenes)) return html;
-  const total = res.scenes.length;
-  html += `<h3 style="margin:18px 4px 6px">Prompt siap salin per scene</h3>`;
-  res.scenes.forEach((s, i) => {
-    const text = [
-      `Create a ${s.seconds}-second video clip, aspect ratio ${state.opts.vaspect}. This is scene ${i + 1} of ${total} in one commercial for "${product.name}".`,
-      `Keep the product, people, location and color grading consistent across all scenes. Keep the product packaging, shape, colors and logo exactly as in the reference photo.`,
-      res.visualDirection && `Overall visual direction: ${res.visualDirection}`,
-      s.visual && `Visual: ${s.visual}`,
-      s.placement && `Product placement: ${s.placement}`,
-      s.action && `Action: ${s.action}`,
-      s.camera && `Camera: ${s.camera}`,
-      s.lighting && `Lighting: ${s.lighting}`,
-      s.voiceover && `Voiceover (${state.out}): "${s.voiceover}"`,
-      s.onScreen && `On-screen text (${state.out}): "${s.onScreen}"`,
-      s.transition && `Transition: ${s.transition}`,
-      res.negativePrompt && `Avoid: ${res.negativePrompt}`
-    ].filter(Boolean).map(v => typeof v === "string" ? v : JSON.stringify(v)).join("\n");
-    html += renderResultBlock(`Prompt Scene ${i + 1} (${s.seconds}s)`, text);
-  });
-  return html;
 };
 
 // 6. Hardening untuk penggunaan pribadi.
@@ -2046,11 +1995,324 @@ const previousExecuteExtractAndAnalyze = executeExtractAndAnalyze;
 executeExtractAndAnalyze = async obj => {
   delete obj.analysisNote;
   await previousExecuteExtractAndAnalyze(obj);
+  obj.outdated = false;
 };
 
 state = sanitizeState(state);
 saveState();
 render();
 </script>
+<script>
+/* ===== V2: migrasi, Visual Context, Continuity Engine, Scene Prompt, Library lengkap ===== */
+DEFAULT_STATE.schema = 2;
+DEFAULT_STATE.vctx = {};
+const esc = escapeHtml;
+const LOCKS = [["product","Product Identity"],["character","Character"],["env","Environment"],["style","Visual Style"],["grading","Color Grading"]];
+const VF = [["style","Gaya visual / genre"],["mood","Suasana"],["location","Lokasi"],["lighting","Pencahayaan"],["grading","Color grading"],["camera","Kamera"],["character","Karakter (kosongkan jika tanpa karakter)"],["clothing","Pakaian karakter"],["extra","Instruksi khusus"],["dna","Visual Product DNA (identitas produk, hanya FACT)"]];
+const getV = pid => { const c = state.vctx[pid] = isObj(state.vctx[pid]) ? state.vctx[pid] : {}; c.lock = isObj(c.lock) ? c.lock : {}; return c; };
+
+// --- Migrasi aman: data lama tetap dibuka; field V2 ditambahkan tanpa menimpa apa pun ---
+const sanitizeV1 = sanitizeState;
+sanitizeState = raw => {
+  const st = sanitizeV1(raw);
+  const src = isObj(raw) ? raw : {};
+  st.schema = 2;
+  st.vctx = isObj(src.vctx) ? src.vctx : {};
+  const keep = new Map((Array.isArray(src.library) ? src.library : []).filter(isObj).map(x => [x.id, x]));
+  st.library.forEach(x => {
+    const o = keep.get(x.id);
+    if (o && isObj(o.data) && JSON.stringify(o.data).length < 400000) x.data = o.data;
+    if (o && o.kind) x.kind = String(o.kind).slice(0, 30);
+  });
+  return st;
+};
+
+// --- Konteks visual + aturan FACT/ASSUMPTION untuk generator gambar & video ---
+const ctxV1 = buildProductContext;
+buildProductContext = (p, i) => {
+  let s = ctxV1(p, i);
+  if (["image", "video"].includes(state.tab)) {
+    const c = getV(p.id);
+    s += `\nGLOBAL VISUAL CONTEXT (user-defined; items listed in lockedItems MUST NOT change): ${JSON.stringify(Object.assign({}, c, { lock: undefined, lockedItems: LOCKS.filter(([k]) => c.lock[k]).map(x => x[1]) }))}\nRULES: never invent specifications; only FACT may be stated as a claim, ASSUMPTION must never become an advertising claim; preserve exact product shape, material, color, packaging and logo.`;
+  }
+  return s;
+};
+
+// --- Helper ---
+const pushVer = res => { res.versions = (res.versions || []).concat({ at: Date.now(), scenes: JSON.parse(JSON.stringify(res.scenes || [])), mainPrompt: res.mainPrompt || "", brief: res.brief || null }).slice(-10); };
+const SCENE_SCHEMA = `{"seconds":0,"objective":"","role":"narrative function of this scene","opening":"exact state at first frame: product position, character position, camera, environment, lighting","visual":"","placement":"","camera":"","lighting":"","action":"","characterAction":"","voiceover":"","onScreen":"","audio":"","continuityPrev":"specific link to previous scene's ending frame","continuityNext":"what the next scene must pick up","ending":"exact state at last frame: product, character, movement direction, camera, environment","transition":"","negative":""}`;
+const V2KEYS = ["objective","role","opening","characterAction","audio","continuityPrev","continuityNext","ending","negative"];
+const fixScenes = (arr, dur, n) => normalizeScenes(arr, dur, n).map(s => { V2KEYS.forEach(k => { s[k] = s[k] == null ? "" : String(s[k]); }); return s; });
+const hasKey = o => o && o.scenes;
+
+function sceneText(p, res, i) {
+  const s = res.scenes[i], c = getV(p.id), n = res.scenes.length;
+  return [
+    `COMMERCIAL: one ${n}-scene advertisement for "${p.name}". ${(res.brief && res.brief.creativeConcept) || res.concept || ""}`.trim(),
+    `SCENE ${i + 1} of ${n} | Duration: ${s.seconds}s | Aspect ratio: ${state.opts.vaspect}`,
+    `PRODUCT IDENTITY: ${c.dna || p.name}. Keep the product shape, material, color, packaging and logo exactly as in the reference; do not add features.`,
+    c.character && `CHARACTER: ${c.character}${c.clothing ? `, wearing ${c.clothing}` : ""}. Same person and outfit in every scene.`,
+    `ENVIRONMENT: ${[c.location, c.mood].filter(Boolean).join("; ") || "same environment as the other scenes"}`,
+    `GLOBAL STYLE: ${[c.style, c.grading, res.visualDirection, c.extra].filter(Boolean).join("; ")}`,
+    s.opening && `OPENING FRAME: ${s.opening}`,
+    s.visual && `MAIN VISUAL: ${s.visual}`,
+    s.action && `ACTION: ${s.action}`,
+    s.characterAction && `CHARACTER ACTION: ${s.characterAction}`,
+    s.placement && `PRODUCT PLACEMENT: ${s.placement}`,
+    (s.camera || c.camera) && `CAMERA: ${s.camera || c.camera}`,
+    (s.lighting || c.lighting) && `LIGHTING: ${s.lighting || c.lighting}`,
+    (s.continuityPrev || s.continuityNext) && `CONTINUITY: ${[s.continuityPrev, s.continuityNext && "Hand-off to next scene: " + s.continuityNext].filter(Boolean).join(" ")}`,
+    s.voiceover && `VOICEOVER (${state.out}): "${s.voiceover}"`,
+    s.onScreen && `ON-SCREEN TEXT (${state.out}): "${s.onScreen}"`,
+    s.audio && `AUDIO DIRECTION: ${s.audio}`,
+    s.ending && `ENDING FRAME: ${s.ending}`,
+    s.transition && `TRANSITION: ${s.transition}`,
+    `NEGATIVE PROMPT: ${[s.negative, res.negativePrompt].filter(Boolean).join("; ") || "changed product shape or color, altered logo, extra characters, text artifacts"}`
+  ].filter(Boolean).join("\n");
+}
+
+// --- Validator kontinuitas (lokal, heuristik; bukan jaminan kesempurnaan) ---
+const toks = s => new Set(String(s || "").toLowerCase().match(/[a-z\u00c0-\u024f]{4,}/g) || []);
+const overlap = (a, b) => { const A = toks(a), B = toks(b); if (!A.size || !B.size) return 1; let k = 0; A.forEach(x => B.has(x) && k++); return k / Math.min(A.size, B.size); };
+function validate(p, res) {
+  const c = getV(p.id), sc = res.scenes || [], is = [], bad = new Set(), rev = new Set();
+  let pen = 0;
+  const add = (i, m, w) => { is.push({ i, m }); pen += w; if (i >= 0) bad.add(i); };
+  const sum = sc.reduce((n, s) => n + (+s.seconds || 0), 0);
+  if (sum !== +state.opts.vdur) add(-1, `Total durasi ${sum}s tidak sama dengan ${state.opts.vdur}s. Saran: sesuaikan durasi.`, 15);
+  if (sc.length !== +state.opts.scenes) add(-1, `Jumlah scene ${sc.length} tidak sama dengan pengaturan ${state.opts.scenes}.`, 10);
+  const ptok = [...toks(p.name)][0];
+  sc.forEach((s, i) => {
+    if (!s.opening || !s.ending || (i > 0 && !s.continuityPrev)) { rev.add(i); add(i, `Scene ${i + 1}: data opening/ending/continuity belum dikonfigurasi (scene lama atau output tidak lengkap), kontinuitas tidak dapat diperiksa. Saran: Regenerate Scene.`, 12); }
+    if (String(s.action || "").split(/\s+/).length > (+s.seconds || 1) * 7) add(i, `Scene ${i + 1}: aksi mungkin terlalu padat untuk ${s.seconds}s. Saran: sederhanakan aksi.`, 8);
+    if (i > 0 && sc[i - 1].ending && s.opening && overlap(sc[i - 1].ending, s.opening) < 0.15) add(i, `Scene ${i + 1}: opening frame kurang terhubung dengan ending frame Scene ${i}. Saran: samakan posisi produk/karakter/kamera.`, 10);
+    const txt = [s.visual, s.opening, s.placement, s.characterAction].join(" ");
+    if (c.clothing && toks(c.clothing).size && overlap(c.clothing, txt) === 0) add(i, `Scene ${i + 1}: pakaian karakter tidak disebut. Saran: pertahankan pakaian yang sama.`, 6);
+    if (ptok && !txt.toLowerCase().includes(ptok)) add(i, `Scene ${i + 1}: produk tidak disebut jelas di visual/penempatan.`, 6);
+    if (!s.camera || !s.lighting) add(i, `Scene ${i + 1}: arahan kamera/pencahayaan kosong.`, 5);
+  });
+  const parts = scoreParts(p, res);
+  const score = Math.min(Math.max(0, 100 - pen), Math.round(Object.values(parts).reduce((a, b) => a + b, 0) / 8));
+  const status = rev.size > sc.length / 2 ? "Incomplete" : score >= 85 ? "Excellent" : score >= 70 ? "Good" : score >= 50 ? "Needs Improvement" : "Incomplete";
+  return { is, bad, rev, score, status, parts };
+}
+
+// --- Prompt builder modular (Role/Task/Context/Rules/Schema/Validation) ---
+const promptFrame = ({ role, task, context, rules, schema, check }) => `ROLE: ${role}\nTASK: ${task}\nCONTEXT:\n${context}\nRULES:\n${rules.map((r, i) => `${i + 1}. ${r}`).join("\n")}\nOUTPUT SCHEMA (return ONLY valid JSON):\n${schema}\nVALIDATION: ${check}`;
+const GLOBAL_RULES = ["Never invent product specifications or marketing claims; only FACT may be claimed, ASSUMPTION must never become a claim.", "Never change product identity (shape, material, color, packaging, logo).", "Never change items listed as locked.", "Do not reuse one storytelling pattern for every product.", "Actions must be feasible within the scene duration.", "Keep every scene narratively linked and keep global info inside each scene prompt.", "Voiceover and on-screen text use the selected output language; all other fields in English.", "Do not add technical instructions irrelevant to the product."];
+const lockedList = c => LOCKS.filter(([k]) => c.lock[k]).map(x => x[1]).join(", ") || "none";
+const buildCreativeBriefPrompt = () => "First fill the creative brief (concept, objective, audience, selling angle, emotional hook, visual approach, story structure, CTA), choosing the storytelling approach dynamically from product, audience and goal; only then write the scenes.";
+function buildVideoStoryboardPrompt(p, c, dur, n) {
+  const o = state.opts;
+  return promptFrame({
+    role: "senior AI video commercial director and prompt engineer (Veo, Sora, Kling, Runway)",
+    task: `Design ONE ${dur}s advertisement with exactly ${n} scenes, aspect ${o.vaspect}. Concept hint: ${o.vcat}. ${buildCreativeBriefPrompt()}`,
+    context: buildProductContext(p, true) + `\nLocked items: ${lockedList(c)}`,
+    rules: GLOBAL_RULES.concat(["Opening of scene k continues the ending of scene k-1 with SPECIFIC details, not generic sentences."]),
+    schema: `{"title":"","concept":"","mainPrompt":"master video prompt","visualDirection":"","negativePrompt":"","technical":"","brief":{"creativeConcept":"","advertisingObjective":"","targetAudience":"","mainSellingAngle":"","emotionalHook":"","visualApproach":"","storyStructure":"","callToAction":""},"dna":"product identity paragraph, FACT only","visualContext":{"style":"","mood":"","location":"","lighting":"","grading":"","camera":"","character":"","clothing":""},"scenes":[${SCENE_SCHEMA}]}`,
+    check: `scenes.length === ${n} and sum(seconds) === ${dur}`
+  });
+}
+function buildSceneRegenerationPrompt(p, res, i, old, c) {
+  return promptFrame({
+    role: "AI video director",
+    task: `Rewrite ONLY scene ${i + 1} of ${res.scenes.length}; keep seconds=${old.seconds}. Concept: ${res.concept || ""}. Brief: ${JSON.stringify(res.brief || {})}.`,
+    context: `${buildProductContext(p, true)}\nLocked items: ${lockedList(c)}\nPREVIOUS SCENE: ${JSON.stringify(res.scenes[i - 1] || "none")}\nNEXT SCENE (unchanged): ${JSON.stringify(res.scenes[i + 1] || "none")}\nCURRENT SCENE: ${JSON.stringify(old)}`,
+    rules: GLOBAL_RULES.concat(["Opening must continue the previous ending; ending must hand off to the next opening."]),
+    schema: SCENE_SCHEMA, check: "one scene object with opening, ending and continuity fields filled"
+  });
+}
+const IMG_TYPES = "Hero Product Shot, Lifestyle Photography, Product Detail / Macro, Product in Use, Premium Commercial, E-commerce Product Image, Social Media Advertisement";
+function buildImagePrompt(p, c, o) {
+  return promptFrame({
+    role: "expert AI image prompt engineer (Midjourney, Imagen, Flux)",
+    task: `Create image prompts. Category: ${o.icat}. Style: ${o.istyle}. Aspect: ${o.iaspect}. Pick only 3-4 variation types from [${IMG_TYPES}] that suit this product's category and use; skip irrelevant ones (e.g. no "Product in Use" for purely decorative items unless sensible).`,
+    context: buildProductContext(p, true) + `\nLocked items: ${lockedList(c)}`,
+    rules: ["Never invent specs or features not visible/known; do not turn ASSUMPTION into a claim.", "Explicitly instruct the generator to preserve exact shape, color, material, texture, proportions, packaging and logo of the reference image.", "Respect the Global Visual Context and locked items.", "mainPrompt in English; include lighting, background, composition and camera."],
+    schema: `{"title":"","concept":"","mainPrompt":"","negativePrompt":"","camera":"","composition":"","identity":"strict preservation instructions","variations":[{"type":"","prompt":""}]}`,
+    check: "mainPrompt, identity and at least 2 variations present"
+  });
+}
+function genImage() {
+  const p = currentProduct(); if (!p) return;
+  runTask("image", async () => {
+    const { parsed } = await callGemini(buildImagePrompt(p, getV(p.id), state.opts));
+    if (!parsed.mainPrompt) throw new Error(t("jsonInvalid"));
+    parsed.variations = (Array.isArray(parsed.variations) ? parsed.variations : []).map(v => isObj(v) ? `${v.type || "Variation"}: ${v.prompt || ""}` : String(v));
+    (state.results[p.id] = state.results[p.id] || {}).image = parsed;
+  });
+  return true;
+}
+// --- Skor 8 sub-kategori video & 7 kategori gambar (heuristik lokal) ---
+const wc = s => String(s || "").split(/\s+/).filter(Boolean).length;
+function scoreParts(p, res) {
+  const c = getV(p.id), sc = res.scenes || [], n = sc.length || 1, pct = k => Math.round(100 * k / n);
+  const txt = s => [s.visual, s.opening, s.placement, s.characterAction, s.action].join(" ");
+  const ptok = [...toks(p.name)][0];
+  const prod = sc.filter(s => !ptok || txt(s).toLowerCase().includes(ptok)).length;
+  let ok = 0; sc.forEach((s, i) => { if (i > 0 && s.ending !== undefined && sc[i - 1].ending && s.opening && s.continuityPrev && overlap(sc[i - 1].ending, s.opening) >= 0.15) ok++; });
+  const cont = n > 1 ? Math.round(100 * ok / (n - 1)) : (sc[0] && sc[0].ending && sc[0].opening ? 100 : 0);
+  const keys = ["objective", "role", "opening", "visual", "action", "placement", "camera", "lighting", "voiceover", "audio", "continuityPrev", "continuityNext", "ending", "transition", "negative"];
+  const comp = Math.round(100 * sc.reduce((a, s) => a + keys.filter(k => s[k]).length, 0) / (keys.length * n));
+  return {
+    "Product Identity": Math.min(pct(prod), c.dna ? 100 : 70),
+    "Character Consistency": c.character ? pct(sc.filter(s => !c.clothing || overlap(c.clothing, txt(s)) > 0).length) : 100,
+    "Environment Consistency": c.location ? pct(sc.filter(s => overlap(c.location, txt(s)) > 0.2).length) : 60,
+    "Storytelling Flow": Math.round(70 * Math.min(1, new Set(sc.map(s => s.role).filter(Boolean)).size / n) + (res.brief ? 30 : 0)),
+    "Scene Continuity": cont,
+    "Camera Direction": pct(sc.filter(s => s.camera).length),
+    "Action Feasibility": pct(sc.filter(s => wc(s.action) <= (+s.seconds || 1) * 7).length),
+    "Prompt Completeness": comp
+  };
+}
+function imgParts(r) {
+  const all = [r.mainPrompt, r.identity, r.composition, r.camera, r.negativePrompt].join(" ").toLowerCase(), w = wc(r.mainPrompt), has = re => re.test(all);
+  const f = [r.mainPrompt, r.negativePrompt, r.camera, r.composition, r.identity, (r.variations || []).length].filter(Boolean).length;
+  return {
+    "Product Identity": Math.min(100, (r.identity ? 40 : 0) + (has(/shape/) ? 30 : 0) + (has(/color|colour|material/) ? 30 : 0)),
+    "Visual Clarity": w >= 40 && w <= 260 ? 100 : w >= 20 ? 60 : 20,
+    "Composition": r.composition ? (has(/angle|center|thirds|framing|close-up|top-down|wide/) ? 100 : 70) : 30,
+    "Lighting": has(/light|softbox|sunlight|shadow|illuminat/) ? 100 : 30,
+    "Background": has(/background|backdrop|surface|setting|studio/) ? 100 : 30,
+    "Brand Preservation": has(/logo|brand|packaging/) ? (has(/do not|don't|never|preserve|exact|avoid/) ? 100 : 60) : 20,
+    "Prompt Completeness": Math.round(100 * f / 6)
+  };
+}
+const TIPS = { "Product Identity": "Tambahkan bentuk, warna, material produk.", "Visual Clarity": "Panjangkan/ringkas prompt utama (40-260 kata).", "Composition": "Sebut sudut kamera/framing.", "Lighting": "Tambahkan setup pencahayaan.", "Background": "Tentukan latar/permukaan.", "Brand Preservation": "Tegaskan jangan ubah logo & kemasan.", "Prompt Completeness": "Lengkapi field yang kosong." };
+const statusOf = s => s >= 85 ? "Excellent" : s >= 70 ? "Good" : s >= 50 ? "Needs Improvement" : "Incomplete";
+const partsHtml = parts => `<div class="row">${Object.entries(parts).map(([k, x]) => `<span class="badge ${x >= 70 ? "ok" : "warn"}">${k} ${x}</span>`).join("")}</div>`;
+const imgScoreCard = r => { const pt = imgParts(r), s = Math.round(Object.values(pt).reduce((a, b) => a + b, 0) / 7), low = Object.entries(pt).filter(([, x]) => x < 70);
+  return `<div class="card"><div class="row"><h3 style="margin-right:auto">Image Prompt Score</h3><span class="badge ${s >= 70 ? "ok" : "warn"}">${statusOf(s)} · ${s}/100</span></div>${partsHtml(pt)}${low.length ? `<ul>${low.map(([k]) => `<li>${k}: ${TIPS[k]}</li>`).join("")}</ul>` : ""}</div>`; };
+// --- Editor scene penuh, Creative Brief editable ---
+const SC_FIELDS = ["objective", "role", "opening", "visual", "action", "characterAction", "placement", "camera", "lighting", "voiceover", "onScreen", "audio", "continuityPrev", "continuityNext", "ending", "transition", "negative"];
+const BK = ["creativeConcept", "advertisingObjective", "targetAudience", "mainSellingAngle", "emotionalHook", "visualApproach", "storyStructure", "callToAction"];
+let ed2 = null;
+const sceneBody = (s, i, na) => ed2 && ed2.i === i ? SC_FIELDS.map(k => `<label>${k}</label><textarea rows="2" data-sc2="${k}">${esc(ed2.d[k] || "")}</textarea>`).join("") : `<ul><li><b>Opening:</b> ${esc(s.opening || na)}</li><li><b>Action:</b> ${esc(s.action || "")}</li><li><b>Ending:</b> ${esc(s.ending || na)}</li></ul>`;
+const ed2btns = i => ed2 && ed2.i === i ? `<button class="btn sm" data-a="saveSc2">${t("upd")}</button><button class="btn o sm" data-a="cancelSc2">${t("cancel")}</button>` : `<button class="btn o sm" data-a="editSc2" data-i="${i}">${t("edit")}</button>`;
+const briefEditor = res => `<div class="card"><h3>Creative Brief (${L("dapat diedit", "editable")})</h3><div class="grid">${BK.map(k => `<div><label>${k}</label><textarea rows="2" data-brief="${k}">${esc((res.brief || {})[k] || "")}</textarea></div>`).join("")}</div></div>`;
+ACTIONS.editSc2 = btn => { const res = state.results[currentProduct().id].video, i = +btn.dataset.i; ed2 = { i, d: Object.assign({}, res.scenes[i]) }; };
+ACTIONS.saveSc2 = () => { const res = state.results[currentProduct().id].video; pushVer(res); const d = Object.assign({}, ed2.d); delete d.seconds; Object.assign(res.scenes[ed2.i], d); ed2 = null; };
+ACTIONS.cancelSc2 = () => { ed2 = null; };
+document.addEventListener("input", ev => {
+  const d = ev.target.dataset || {}, p = currentProduct(); if (!p) return;
+  if (d.sc2 && ed2) ed2.d[d.sc2] = ev.target.value;
+  if (d.brief) { const r = state.results[p.id].video; r.brief = r.brief || {}; r.brief[d.brief] = ev.target.value; saveState(); }
+});
+// --- Analisis kedaluwarsa & buka proyek dari Pustaka ---
+ACTIONS.keepAnalysis = () => { const p = currentProduct(); if (p) p.outdated = false; };
+const openBtn = x => x.data && x.data.video && x.kind === "project" ? `<button class="btn o sm" data-a="openProj" data-id="${x.id}">${L("Buka di Studio", "Open in Studio")}</button>` : "";
+ACTIONS.openProj = btn => {
+  const x = state.library.find(i => i.id === btn.dataset.id); if (!x || !x.data || !x.data.video || !Array.isArray(x.data.video.scenes)) return;
+  let p = state.products.find(q => q.name === x.product) || currentProduct();
+  if (!p) { p = { id: uid(), name: x.product || t("untitled") }; state.products.unshift(p); }
+  const r = state.results[p.id] = state.results[p.id] || {};
+  if (hasKey(r.video) && !confirm(L("Ganti hasil video produk ini dengan proyek tersimpan? (versi lama disimpan)", "Replace this product's video result with the saved project? (old one is kept)"))) return true;
+  const v = JSON.parse(JSON.stringify(x.data.video)); v.versions = hasKey(r.video) ? (pushVer(r.video), r.video.versions) : []; r.video = v;
+  if (isObj(x.data.visualContext)) state.vctx[p.id] = JSON.parse(JSON.stringify(x.data.visualContext));
+  const sum = v.scenes.reduce((n, s) => n + (+s.seconds || 0), 0);
+  if ([5, 10, 15, 30, 60].includes(sum)) state.opts.vdur = String(sum);
+  if (v.scenes.length <= 6) state.opts.scenes = String(v.scenes.length);
+  state.selectedId = p.id; state.nav = "studio"; state.tab = "video";
+};
+
+// --- Generasi video V2 (satu scene atau seluruh storyboard) ---
+const genV1 = ACTIONS.generateContent;
+ACTIONS.generateContent = btn => {
+  if (btn.dataset.k === "image") return genImage();
+  if (btn.dataset.k !== "video") return genV1(btn);
+  const p = currentProduct(); if (!p) return;
+  const prev = state.results[p.id] && state.results[p.id].video;
+  if (hasKey(prev) && !confirm(L("Hasil video lama akan digantikan (versi lama disimpan di Riwayat Versi). Lanjutkan?", "The previous video result will be replaced (old version kept in Version History). Continue?"))) return true;
+  runTask("video", async () => {
+    const o = state.opts, dur = +o.vdur, n = +o.scenes, c = getV(p.id);
+    const locked = LOCKS.filter(([k]) => c.lock[k]).map(x => x[1]).join(", ") || "none";
+    const prompt = buildVideoStoryboardPrompt(p, c, dur, n);
+    let { parsed } = await callGemini(prompt);
+    if (!Array.isArray(parsed.scenes) || parsed.scenes.length !== n) ({ parsed } = await callGemini(prompt + `\nPrevious answer invalid: return exactly ${n} scenes.`));
+    if (!Array.isArray(parsed.scenes) || !parsed.scenes.length) throw new Error(t("jsonInvalid"));
+    parsed.scenes = fixScenes(parsed.scenes, dur, n);
+    const vc = isObj(parsed.visualContext) ? parsed.visualContext : {};
+    Object.keys(vc).forEach(k => { if (!c[k] && vc[k]) c[k] = String(vc[k]); }); // tidak menimpa isian/kunci pengguna
+    if (!c.dna && parsed.dna) c.dna = String(parsed.dna);
+    delete parsed.visualContext; delete parsed.dna;
+    const res = state.results[p.id] = state.results[p.id] || {};
+    parsed.versions = hasKey(prev) ? (pushVer(prev), prev.versions) : [];
+    res.video = parsed;
+  });
+  return true;
+};
+
+ACTIONS.regenScene = btn => {
+  const p = currentProduct(), res = state.results[p.id].video, i = +btn.dataset.i, old = res.scenes[i], c = getV(p.id);
+  runTask("video", async () => {
+    const prompt = buildSceneRegenerationPrompt(p, res, i, old, c);
+    const { parsed } = await callGemini(prompt);
+    if (!parsed.visual && !parsed.action) throw new Error(t("jsonInvalid"));
+    pushVer(res);
+    const ns = fixScenes([Object.assign({}, parsed, { seconds: old.seconds })], old.seconds, 1)[0];
+    res.scenes[i] = ns;
+  });
+  return true;
+};
+ACTIONS.restoreVer = btn => {
+  const res = state.results[currentProduct().id].video, v = res.versions[+btn.dataset.i]; if (!v) return;
+  const keep = res.versions; pushVer(res);
+  res.scenes = JSON.parse(JSON.stringify(v.scenes)); res.mainPrompt = v.mainPrompt; res.brief = v.brief;
+  if (keep.length > 10) res.versions = res.versions.slice(-10);
+};
+
+// --- Library lengkap, ekspor, salin ---
+const libAdd = (p, title, content, data, kind) => { state.library.unshift({ id: uid(), title, product: p.name, cat: "video", kind, content, data, lang: state.out, country: state.country, created: Date.now(), mod: Date.now() }); saveState(); };
+const dl = (name, txt, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+const allScenes = (p, res) => res.scenes.map((s, i) => `=== SCENE ${i + 1} (${s.seconds}s) ===\n${sceneText(p, res, i)}`).join("\n\n");
+const fullTxt = (p, res) => `MASTER VIDEO PROMPT\n${res.mainPrompt || ""}\n\n${allScenes(p, res)}`;
+const projJson = (p, res) => { const r = Object.assign({}, res); delete r.versions; return { product: p.name, visualContext: getV(p.id), video: r }; };
+ACTIONS.saveScene2 = btn => { const p = currentProduct(), res = state.results[p.id].video, i = +btn.dataset.i; libAdd(p, `Scene ${i + 1} · ${p.name}`, sceneText(p, res, i), { scene: res.scenes[i], index: i }, "scene"); btn.textContent = t("saved"); return true; };
+ACTIONS.saveProject = btn => { const p = currentProduct(), res = state.results[p.id].video; libAdd(p, `${res.title || "Video"} · ${p.name} (project)`, fullTxt(p, res), projJson(p, res), "project"); btn.textContent = t("saved"); return true; };
+ACTIONS.dlTxt = () => { const p = currentProduct(); dl(`${p.name}_video_prompts.txt`, fullTxt(p, state.results[p.id].video), "text/plain"); return true; };
+ACTIONS.dlJson = () => { const p = currentProduct(); dl(`${p.name}_storyboard.json`, JSON.stringify(projJson(p, state.results[p.id].video), null, 2), "application/json"); return true; };
+
+// --- UI ---
+const studioV1 = renderStudioView;
+renderStudioView = product => {
+  let html = studioV1(product);
+  if (!product || !["video", "image"].includes(state.tab)) return html;
+  const c = getV(product.id);
+  const panel = `<div class="card"><h3>${L("Global Visual Context (dapat diedit sebelum generate)", "Global Visual Context (editable before generating)")}</h3>
+    <div class="grid">${VF.map(([k, n]) => `<div><label>${n}</label>${k === "dna" || k === "extra" ? `<textarea data-v2="${k}" style="min-height:56px">${esc(c[k] || "")}</textarea>` : `<input data-v2="${k}" value="${esc(c[k] || "")}">`}</div>`).join("")}</div>
+    <label>${L("Kunci elemen (tidak diubah AI saat regenerasi)", "Locks (kept unchanged on regeneration)")}</label>
+    <div class="row">${LOCKS.map(([k, n]) => `<label class="row" style="margin:0;cursor:pointer;color:var(--ink)"><input type="checkbox" data-v2lock="${k}" ${c.lock[k] ? "checked" : ""} style="width:auto"> ${n}</label>`).join("")}</div></div>`;
+  html = html.replace('<div class="card">', panel + '<div class="card">');
+  if (state.tab === "image") { const im = state.results[product.id] && state.results[product.id].image; return im ? html + imgScoreCard(im) : html; }
+  const res = state.results[product.id] && state.results[product.id].video;
+  if (!hasKey(res)) return html;
+  const v = validate(product, res), busy = uiTransient.busy === "video", dis = busy ? "disabled" : "";
+  const na = L("belum dikonfigurasi", "not configured");
+  html += `<h3 style="margin:18px 4px 6px">Creative Brief</h3>` + briefEditor(res);
+  html += `<div class="card"><div class="row"><h3 style="margin-right:auto">Prompt Quality Validation</h3><span class="badge ${v.status === "Excellent" || v.status === "Good" ? "ok" : "warn"}">${v.status} · ${v.score}/100</span></div>${partsHtml(v.parts)}
+    ${v.is.length ? `<ul>${v.is.map(x => `<li>${esc(x.m)}</li>`).join("")}</ul>` : `<p class="mut">${L("Tidak ada masalah terdeteksi oleh pemeriksaan otomatis. Ini bukan jaminan kontinuitas sempurna.", "No issues found by the automatic check. This does not guarantee perfect continuity.")}</p>`}</div>`;
+  html += `<div class="card row">${copyButton(res.mainPrompt || "")}<span class="mut" style="margin-right:auto">Master Prompt</span>${copyButton(allScenes(product, res))}<span class="mut">${L("Salin semua scene", "Copy all scenes")}</span>
+    <button class="btn o sm" data-a="dlTxt">TXT</button><button class="btn o sm" data-a="dlJson">JSON</button><button class="btn g sm" data-a="saveProject">${L("Simpan Proyek Lengkap", "Save Complete Project")}</button></div>`;
+  html += `<h3 style="margin:18px 4px 6px">Storyboard</h3>` + res.scenes.map((s, i) => {
+    const st = v.rev.has(i) ? ["Needs Review", "warn"] : v.bad.has(i) ? ["Warning", "warn"] : ["Consistent", "ok"];
+    return `<div class="card"><div class="row"><h3 style="margin-right:auto">${t("scene")} ${i + 1} · ${esc(s.seconds)}s</h3><span class="badge ${st[1]}">${st[0]}</span></div>
+      <p class="mut">${esc(s.objective || na)}${s.role ? " · " + esc(s.role) : ""}</p>
+      ${sceneBody(s, i, na)}
+      <div class="row">${ed2btns(i)}${copyButton(sceneText(product, res, i))}<button class="btn o sm" data-a="regenScene" data-i="${i}" ${dis}>Regenerate Scene</button><button class="btn o sm" data-a="saveScene2" data-i="${i}">${t("saveLib")}</button></div>
+      <details><summary>${L("Prompt lengkap scene (siap pakai)", "Complete scene prompt")}</summary><pre>${esc(sceneText(product, res, i))}</pre></details></div>`;
+  }).join("");
+  if ((res.versions || []).length) html += `<details><summary>${L("Riwayat Versi", "Version History")} (${res.versions.length})</summary>${res.versions.map((x, i) => `<div class="row" style="margin-top:8px"><span class="mut" style="margin-right:auto">${new Date(x.at).toLocaleString()} · ${x.scenes.length} scene</span>${copyButton((x.mainPrompt || "") + "\n\n" + x.scenes.map((s, j) => `Scene ${j + 1} (${s.seconds}s): ${s.visual || ""} | ${s.action || ""}`).join("\n"))}<button class="btn o sm" data-a="restoreVer" data-i="${i}">${L("Pulihkan", "Restore")}</button></div>`).join("")}</details>`;
+  return html;
+};
+
+// Input konteks visual & kunci (disimpan langsung, tanpa render ulang agar fokus tidak hilang)
+document.addEventListener("input", ev => { const k = ev.target.dataset && ev.target.dataset.v2, p = currentProduct(); if (k && p) { getV(p.id)[k] = ev.target.value; saveState(); } });
+document.addEventListener("change", ev => { const k = ev.target.dataset && ev.target.dataset.v2lock, p = currentProduct(); if (k && p) { getV(p.id).lock[k] = ev.target.checked; saveState(); } });
+
+try { state = sanitizeState(state); } catch (e) { console.warn("Migrasi V2 gagal, data lama dipertahankan", e); }
+saveState();
+render();
+</script>
+
 </body>
 </html>
